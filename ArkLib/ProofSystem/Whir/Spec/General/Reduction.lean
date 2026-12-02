@@ -18,6 +18,37 @@ namespace Whir
 
 namespace Spec
 
+noncomputable def firstRound
+  {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
+  {OSpecIdx : Type}
+  {log_order : ℕ}
+  {num_vars : ℕ}
+  (oSpec : OracleSpec OSpecIdx)
+  (domain : Domain.SmoothCosetFftDomain log_order F)
+  (params : FoldingParams num_vars) :
+  OracleReduction
+    (oSpec    := oSpec)
+    (StmtIn   := StatementRound
+      F num_vars params.num_sumcheck_rounds ⟨0, params.num_whir_rounds_pos⟩)
+    (OStmtIn  := OracleStatementPre domain)
+    (WitIn    := WitnessPreSumcheck F num_vars)
+    (StmtOut  :=
+      StatementRound F num_vars params.num_sumcheck_rounds ⟨0, params.num_whir_rounds_pos⟩ ×
+      Sumcheck.Spec.StatementRound
+        F
+        num_vars
+        ⟨params.num_sumcheck_rounds 0, params.num_sumcheck_rounds_lt (round := 0)⟩
+    )
+    (OStmtOut := OracleStatementMid domain)
+    (WitOut   := WitnessPreSumcheck F num_vars)
+    (pSpec    := Sumcheck.Spec.pSpec F 2 (params.num_sumcheck_rounds 0)) :=
+  sumcheckReduction
+    oSpec
+    domain
+    num_vars
+    ⟨params.num_sumcheck_rounds 0, params.num_sumcheck_rounds_lt (round := 0)⟩
+    (by grind)
+
 noncomputable def reductionRound
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {OSpecIdx : Type}
@@ -29,62 +60,48 @@ noncomputable def reductionRound
   (round : Fin params.num_whir_rounds) :
   OracleReduction
     (oSpec    := oSpec)
-    (StmtIn   := StatementRound F num_vars params.num_sumcheck_rounds round.castSucc)
+    (StmtIn   :=
+      StatementRound F num_vars params.num_sumcheck_rounds round.castSucc ×
+      Sumcheck.Spec.StatementRound
+        F
+        _
+        ⟨
+          params.num_sumcheck_rounds round.castSucc,
+          params.num_sumcheck_rounds_lt (round := round.castSucc)
+        ⟩
+    )
     (OStmtIn  := OracleStatementRound domain params.num_sumcheck_rounds round.castSucc)
     (WitIn    := WitnessRound F num_vars params.num_sumcheck_rounds round.castSucc)
-    (StmtOut  := StatementRound F num_vars params.num_sumcheck_rounds round.succ)
+    (StmtOut  :=
+      StatementRound F num_vars params.num_sumcheck_rounds round.succ ×
+      Sumcheck.Spec.StatementRound
+        F
+        _
+        ⟨
+          params.num_sumcheck_rounds round.succ,
+          params.num_sumcheck_rounds_lt (round := round.succ)
+        ⟩
+    )
     (OStmtOut := OracleStatementRound domain params.num_sumcheck_rounds round.succ)
     (WitOut   := WitnessRound F num_vars params.num_sumcheck_rounds round.succ)
-    (pSpec    := pSpecDefeqViable domain num_vars params.num_sumcheck_rounds
-                  (params.num_queries round.1) round (params.num_sumcheck_rounds_lt
-                  (round := round.castSucc))) :=
+    (pSpec    := pSpecDefeqViable
+      domain
+      num_vars
+      params.num_sumcheck_rounds
+      (params.num_queries round.val)
+      round
+      (params.num_sumcheck_rounds_lt (round := round.castSucc))
+      (params.num_sumcheck_rounds_lt (round := round.succ))
+    ) :=
   oracleReduction
     oSpec
     (subdomainRec domain params.num_sumcheck_rounds round)
     (numVarsRec num_vars params.num_sumcheck_rounds round)
     ⟨params.num_sumcheck_rounds round, params.num_sumcheck_rounds_lt (round := round.castSucc)⟩
-    (by simpa [Fin.lt_def] using params.num_sumcheck_rounds_pos round round.isLt.le)
-    (params.num_queries round.1)
-
-
-noncomputable def lastRound
-  {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
-  {OSpecIdx : Type}
-  {log_order : ℕ}
-  {num_vars : ℕ}
-  (oSpec : OracleSpec OSpecIdx)
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars) :
-  letI round := params.num_whir_rounds
-  letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds round
-  letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
-    ⟨
-      params.num_sumcheck_rounds round,
-      params.num_sumcheck_rounds_lt (round := Fin.last _)
-    ⟩
-  OracleReduction
-    (oSpec    := oSpec)
-    (StmtIn   := StatementRound F num_vars params.num_sumcheck_rounds (Fin.last round))
-    (OStmtIn  := OracleStatementPre (subdomainRec domain params.num_sumcheck_rounds round))
-    (WitIn    := WitnessPreSumcheck F remaining_vars)
-    (StmtOut  := StatementRound F num_vars params.num_sumcheck_rounds (Fin.last round) ×
-                 Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
-    (OStmtOut := OracleStatementMid (subdomainRec domain params.num_sumcheck_rounds round))
-    (WitOut   := WitnessPreSumcheck F remaining_vars)
-    (pSpec    := Sumcheck.Spec.pSpec F 2 last_num_sumcheck_rounds) :=
-  letI ω := subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds
-  letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
-  letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
-    ⟨
-      params.num_sumcheck_rounds params.num_whir_rounds,
-      (params.num_sumcheck_rounds_lt (round := Fin.last _))
-    ⟩
-  sumcheckReduction
-    oSpec
-    ω
-    remaining_vars
-    last_num_sumcheck_rounds
+    ⟨params.num_sumcheck_rounds round.succ, params.num_sumcheck_rounds_lt (round := round.succ)⟩
     (by grind)
+    (by grind)
+    (params.num_queries round.val)
 
 noncomputable def reduction
   {OSpecIdx : Type}
@@ -95,12 +112,17 @@ noncomputable def reduction
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars) :=
   OracleReduction.seqCompose
-    (Stmt  := StatementRound F num_vars params.num_sumcheck_rounds)
+    (Stmt  := fun round =>
+      StatementRound F num_vars params.num_sumcheck_rounds round ×
+      Sumcheck.Spec.StatementRound F _ ⟨
+        params.num_sumcheck_rounds round,
+        params.num_sumcheck_rounds_lt (round := round)
+      ⟩)
     (OStmt := OracleStatementRound domain params.num_sumcheck_rounds)
     (Wit   := WitnessRound F num_vars params.num_sumcheck_rounds)
     (R     := reductionRound oSpec domain params)
 
-noncomputable def reductionWithLastRound
+noncomputable def reductionWithFirstRound
   {OSpecIdx : Type}
   (oSpec : OracleSpec OSpecIdx)
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
@@ -109,8 +131,8 @@ noncomputable def reductionWithLastRound
   (params : FoldingParams num_vars)
 :=
   OracleReduction.append
+    (firstRound oSpec domain params)
     (reduction oSpec domain params)
-    (lastRound oSpec domain params)
 
 noncomputable def reductionFinal
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
@@ -162,7 +184,7 @@ noncomputable def reductionFinalFull
   (params : FoldingParams num_vars)
 :=
   OracleReduction.append
-    (reductionWithLastRound oSpec domain params)
+    (reductionWithFirstRound oSpec domain params)
     (reductionFinal oSpec domain params)
 
 end

@@ -130,8 +130,8 @@ abbrev OracleStatementRound
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_sumcheck_rounds : ℕ → ℕ)
   (round : Fin num_rounds)
-  (idx : OracleIdxPre) : Type :=
-  OracleStatementPre (subdomainRec domain num_sumcheck_rounds round.val) idx
+  (idx : OracleIdxMid) : Type :=
+  OracleStatementMid (subdomainRec domain num_sumcheck_rounds round.val) idx
 
 abbrev WitnessRound
   (F : Type) [Field F]

@@ -25,6 +25,7 @@ structure FoldingParams (num_vars : ℕ) where
   -- `Σ_{i = 0}^{M - 1} kᵢ ≤ m`
   sum_num_sumcheck_rounds_le : ∑ j : Fin (num_whir_rounds + 1), num_sumcheck_rounds j ≤ num_vars
   num_queries : ℕ → ℕ
+  num_whir_rounds_pos : 0 < num_whir_rounds
 
 namespace FoldingParams
 
