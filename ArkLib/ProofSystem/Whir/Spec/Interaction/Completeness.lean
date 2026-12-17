@@ -30,7 +30,8 @@ def roundRelation
     Set
       ((SumcheckStatement F num_vars degZ degX k × (wordSlot F log_order).bundle.Data) ×
         WitnessPreSumcheck F num_vars) :=
-  { x | IsHonest domain k x.1.1.1 x.1.1.1.target x.1.1.2 x.1.2 x.2.f_hat }
+  { x | ∃ h : k ≤ num_vars,
+    IsHonest domain ⟨k, Nat.lt_succ_of_le h⟩ x.1.1.1 x.1.1.1.target x.1.1.2 x.1.2 x.2.f_hat }
 
 section Honest
 
@@ -72,11 +73,11 @@ theorem honest_foldRound
     (z0 : F)
     (c : (Fin t → Fin (2 ^ (log_order - k))) × F) :
     (((nextStatement domain k statement.weightPolynomial statement.target α z0
-          ((foldMle k w.f_hat α).val.eval (powPoint (num_vars - k) z0)) c.1 c.2
+          ((LinearMvExtension.powAlgHom (fixPrefix _ k w.f_hat α).val).eval z0) c.1 c.2
           (fun j ↦ ProximityGap.iteratedFoldWord domain f k α (c.1 j)),
         (Fin.elim0 : Fin 0 → F)),
-      encode domain' (foldMle k w.f_hat α)),
-      (⟨foldMle k w.f_hat α⟩ : WitnessPreSumcheck F (num_vars - k))) ∈
+      encode domain' (fixPrefix _ k w.f_hat α)),
+      (⟨fixPrefix _ k w.f_hat α⟩ : WitnessPreSumcheck F (num_vars - k))) ∈
       roundRelation domain' 0 := by
   sorry
 
@@ -92,7 +93,7 @@ theorem honest_finalRound
     (w : WitnessPreSumcheck F num_vars)
     (h_rel : (((statement, α), f), w) ∈ roundRelation domain k)
     (rs : Fin t → Fin (2 ^ (log_order - k))) :
-    finalCheck domain k statement statement.target α (foldMle k w.f_hat α) rs
+    finalCheck domain k statement statement.target α (fixPrefix _ k w.f_hat α) rs
       (fun ℓ ↦ ProximityGap.iteratedFoldWord domain f k α (rs ℓ)) := by
   sorry
 

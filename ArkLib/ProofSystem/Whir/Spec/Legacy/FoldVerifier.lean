@@ -42,9 +42,10 @@ abbrev Oracle
 
 namespace Oracle
 
-/-- `fᵢ₋₁(x)` -/
-def codeWord (x : domain) : Oracle oSpec domain domain' num_sumcheck_rounds num_queries F :=
-  OracleComp.queryBind (Sum.inr (Sum.inl ⟨.CodeWord, x⟩)) pure
+/-- `fᵢ₋₁` at the `i`-th point of the domain. -/
+def codeWord (i : Fin (2 ^ log_order)) :
+    Oracle oSpec domain domain' num_sumcheck_rounds num_queries F :=
+  OracleComp.queryBind (Sum.inr (Sum.inl ⟨.CodeWord, i⟩)) pure
 
 /-- `yᵢ,₀` -/
 def outOfDomainAnswer : Oracle oSpec domain domain' num_sumcheck_rounds num_queries F :=
@@ -94,8 +95,7 @@ noncomputable def foldVerifier
         2. Check main loop: For i = 1, ..., M - 1:
       -/
       let (whirStatement, sumcheckStatement) := statement
-      let f_sub_i_sub_one : Fin (2 ^ log_order) → Pythia _ := fun i ↦
-        Oracle.codeWord ⟨domain i, Domain.CosetFftDomain.mem_toFinset_self⟩
+      let f_sub_i_sub_one : Fin (2 ^ log_order) → Pythia _ := Oracle.codeWord
       /-
         a) Let gᵢ₋₁ := Fold(fᵢ₋₁, αᵢ₋₁).
       -/

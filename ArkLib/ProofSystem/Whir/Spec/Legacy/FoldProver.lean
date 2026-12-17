@@ -44,7 +44,7 @@ structure ProverStateRound1
 where
   α : Fin num_sumcheck_rounds → F
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
-  g : domain → F
+  g : Fin (2 ^ log_order) → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
   ω_hat : WeightPolynomial F num_vars degZ degX
   sumcheck_target : F
@@ -60,7 +60,7 @@ structure ProverStateRound2
 where
   α : Fin num_sumcheck_rounds → F
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
-  g : domain → F
+  g : Fin (2 ^ log_order) → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
   sumcheck_target : F
   ω_hat : WeightPolynomial F num_vars degZ degX
@@ -77,7 +77,7 @@ structure ProverStateRound3
 where
   α : Fin num_sumcheck_rounds → F
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
-  g : domain → F
+  g : Fin (2 ^ log_order) → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
   sumcheck_target : F
   ω_hat : WeightPolynomial F num_vars degZ degX
@@ -93,83 +93,9 @@ structure ProverStateRound4
   (num_vars : ℕ)
   (degZ degX : ℕ)
 where
-  g : domain → F
+  g : Fin (2 ^ log_order) → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
   statement : Statement F (num_vars - num_sumcheck_rounds) degZ degX
-
--- TODO generalise and move
-open MvPolynomial in
-lemma g_hat_degree {F : Type} [inst : Field F] {log_order : ℕ}
-    (domain : Domain.SmoothCosetFftDomain log_order F)
-  {num_vars degZ degX : ℕ}
-  (num_sumcheck_rounds : Fin (num_vars + 1))
-  (state : ProverStateRound0 domain (↑num_sumcheck_rounds) num_vars degZ degX) :
-  let alpha := state.α;
-  let f_hat := state.f_hat;
-  f_hat.val.eval₂ C (fun (v : Fin num_vars) ↦
-    if h : v.val < num_sumcheck_rounds.val
-    then C (alpha ⟨↑v, h⟩)
-    else X ⟨↑v - ↑num_sumcheck_rounds, by grind⟩
-  ) ∈
-    F⦃≤ 1⦄[X Fin (num_vars - ↑num_sumcheck_rounds)] := by
-  rw [MvPolynomial.mem_restrictDegree_iff_degreeOf_le]
-  intros i
-  have h := state.f_hat.2
-  unfold MvPolynomial.eval₂
-  rw [MvPolynomial.degreeOf_le_iff]
-  simp only [dite_pow, MvPolynomial.mem_support_iff, AddMonoidAlgebra.coeff_finsuppSum,
-    Finsupp.sum_apply, coeff_C_mul, ne_eq]
-  intros m h'
-  rw [sum_def] at h'
-  rcases Finset.exists_ne_zero_of_sum_ne_zero h' with ⟨m', m'_in, h'⟩
-  simp only [ne_eq, mul_eq_zero, not_or] at h'
-  obtain ⟨m'_is_f_hat_coeff, h'⟩ := h'
-  simp only [Finsupp.prod] at h'
-  have :
-    (∏ x ∈ m'.support,
-      if h : ↑x < num_sumcheck_rounds.1
-      then C (state.α ⟨↑x, h⟩) ^ m' x
-      else
-        (X (⟨x.1 - num_sumcheck_rounds.1, by grind⟩ :
-          Fin (num_vars - num_sumcheck_rounds.1)) :
-          F[X Fin (num_vars - num_sumcheck_rounds.1)]) ^ m' x) =
-        MvPolynomial.monomial
-          (∑ x ∈ m'.support,
-            if h : ↑x < num_sumcheck_rounds.1 then 0
-            else Finsupp.single
-              (⟨x.1 - num_sumcheck_rounds.1, by grind⟩ :
-                Fin (num_vars - num_sumcheck_rounds.1)) (m' x))
-          (∏ x ∈ m'.support,
-            if h : ↑x < num_sumcheck_rounds.1 then state.α ⟨↑x, h⟩ ^ m' x else 1) := by
-    rw [monomial_sum_prod]
-    refine Finset.prod_congr rfl fun x _ => ?_
-    split_ifs
-    · rw [← C_pow, C_apply]
-    · rw [MvPolynomial.X_pow_eq_monomial]
-  rw [this, coeff_monomial] at h'
-  split_ifs at h' with h''
-  · rw [← h'', Finsupp.finsetSum_apply]
-    rw [Finset.sum_eq_single ⟨i.1 + num_sumcheck_rounds.1, by omega⟩]
-    · simp only [add_lt_iff_neg_right, not_lt_zero, ↓reduceDIte, add_tsub_cancel_right,
-      Fin.eta, Finsupp.single_eq_same, ge_iff_le]
-      apply (mem_restrictDegree _ _ _).mp h m' m'_in
-    · intro x _ h''
-      split
-      · rfl
-      · rw [Finsupp.single_apply]
-        split_ifs with hi
-        · exfalso
-          apply h''
-          ext
-          simp only [Fin.ext_iff] at hi
-          simp only
-          omega
-        · rfl
-    · intro h''
-      rw [Finsupp.notMem_support_iff.mp h'']
-      simp
-  · simp at h'
-
 
 open MvPolynomial in
 noncomputable def foldProver
@@ -212,21 +138,10 @@ where
     }
 
   sendMessage msgIdx state := match msgIdx with
-    | ⟨0, h⟩ => do -- send folded function
-      let alpha := state.α -- Fin num_sumcheck_rounds → F
-                         -- challenges from sumcheck
+    | ⟨0, _⟩ => do -- send folded function
       let f_hat := state.f_hat
-      let g_hat_val : F[X Fin (num_vars - ↑num_sumcheck_rounds)] :=
-        f_hat.val.eval₂
-          MvPolynomial.C
-          (fun v ↦
-            if h : v.val < num_sumcheck_rounds.val
-            then MvPolynomial.C (alpha ⟨v.val, h⟩)
-            else MvPolynomial.X ⟨v.val - num_sumcheck_rounds, by grind⟩
-          )
-      let g_hat := ⟨g_hat_val, g_hat_degree domain num_sumcheck_rounds state⟩
-      let g : domain' → F := fun x =>
-        g_hat.val.eval (fun i ↦ (x : F) ^ (2 ^ i.1))
+      let g_hat := fixPrefix _ num_sumcheck_rounds f_hat state.α
+      let g := encode domain' g_hat
       let msg := g
       let newState := {
         α := state.α
@@ -238,9 +153,9 @@ where
       }
       return (msg, newState)
     | ⟨1, h⟩ => nomatch h
-    | ⟨2, h⟩ => do -- out of domain answer
+    | ⟨2, _⟩ => do -- out of domain answer
       let g_hat := state.g_hat
-      let y0 : F := g_hat.val.eval (powPoint (num_vars - num_sumcheck_rounds) state.z0)
+      let y0 : F := (LinearMvExtension.powAlgHom g_hat.val).eval state.z0
       let msg := y0
       let newState := {
         α := state.α
@@ -257,7 +172,7 @@ where
 
   receiveChallenge msgIdx state := match msgIdx with
     | ⟨0, h⟩ => nomatch h
-    | ⟨1, h⟩ => do -- receive out of domain sample
+    | ⟨1, _⟩ => do -- receive out of domain sample
       return fun challenge => (
         let z0 : F := challenge
         let newState := {
@@ -272,7 +187,7 @@ where
         newState
       )
     | ⟨2, h⟩ => nomatch h
-    | ⟨3, h⟩ => do
+    | ⟨3, _⟩ => do
       return fun challenge => {
         g := state.g
         g_hat := state.g_hat
@@ -281,9 +196,8 @@ where
         statement :=
           nextStatement domain num_sumcheck_rounds state.ω_hat state.sumcheck_target state.α
             state.z0 state.y challenge.1 challenge.2
-            (fun j ↦ state.g_hat.val.eval
-              (powPoint (num_vars - num_sumcheck_rounds)
-                (domain.subdomain num_sumcheck_rounds (challenge.1 j))))
+            (fun j ↦ (LinearMvExtension.powAlgHom state.g_hat.val).eval
+              (domain.subdomain num_sumcheck_rounds (challenge.1 j)))
       }
 
   output state :=

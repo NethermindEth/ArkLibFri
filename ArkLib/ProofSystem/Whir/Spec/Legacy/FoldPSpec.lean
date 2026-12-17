@@ -25,11 +25,11 @@ namespace pSpec
 def sendFoldedFunction
     {F : Type} [Field F] [DecidableEq F]
     {n : ℕ}
-    (domain : Domain.SmoothCosetFftDomain n F) :
+    (_domain : Domain.SmoothCosetFftDomain n F) :
   ProtocolSpec 1 :=
     ⟨
         !v[.P_to_V],
-        !v[domain → F]
+        !v[Fin (2 ^ n) → F]
     ⟩
 
 def outOfDomainSample (F : Type) :
@@ -135,7 +135,7 @@ instance foldPSpecInstance
   OracleInterface ((foldPSpec domain domain' num_sumcheck_rounds num_queries).Message idx)
 where
   Query := match idx with
-    | ⟨0, _⟩ =>  domain'
+    | ⟨0, _⟩ =>  Fin (2 ^ log_order')
     | ⟨1, h⟩ => nomatch h
     | ⟨2, _⟩ => Unit
     | ⟨3, h⟩ => nomatch h

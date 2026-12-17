@@ -80,7 +80,6 @@ theorem sumcheck_challenge_spec
       (sumcheckError F degZ degX ℓ err : ℝ≥0) := by
   sorry
 
-omit [DecidableEq F] in
 /-- Out-of-domain sample (Theorem 5.2 item 2, Lemma 4.25 of [ACFY24b]). -/
 theorem outOfDomain_challenge_spec
     (domain : Domain.SmoothCosetFftDomain log_order F)

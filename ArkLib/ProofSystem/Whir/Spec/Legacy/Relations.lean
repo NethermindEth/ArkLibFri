@@ -34,7 +34,7 @@ def relationPre
         WitnessPreSumcheck F num_vars
       ) :=
   { ⟨⟨statement, oracleStatement⟩, _⟩ |
-    δᵣ(OracleStatement.codewordWord domain (oracleStatement .CodeWord), code domain statement) ≤ δ }
+    δᵣ(oracleStatement .CodeWord, code domain statement) ≤ δ }
 
 
 def relationMid
@@ -55,7 +55,7 @@ def relationMid
     δᵣ(
       ProximityGap.iteratedFoldWord
         domain
-        (OracleStatement.codewordWord domain (oracleStatement .CodeWord))
+        (oracleStatement .CodeWord)
         num_sumcheck_rounds
         sumcheckStatement.challenges,
       ReedSolomon.constrainedCode

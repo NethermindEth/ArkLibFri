@@ -8,6 +8,7 @@ module
 public import ArkLib.ProofSystem.Whir.Spec.Shared.FoldingParams
 public import ArkLib.ProofSystem.Whir.Spec.Legacy.PSpec
 public import ArkLib.ProofSystem.Whir.Spec.Shared.Folding
+public import ArkLib.ProofSystem.Whir.Spec.Shared.Transition
 
 /-! # WHIR: verifier of the final step -/
 
@@ -62,25 +63,17 @@ noncomputable def verifierFinal
         foldAtPointRec
           ω
           (fun i => OptionT.mk (OracleComp.queryBind
-            (Sum.inr (Sum.inl ⟨.CodeWord, ⟨ω i, Domain.CosetFftDomain.mem_toFinset_self⟩⟩))
+            (Sum.inr (Sum.inl ⟨.CodeWord, i⟩))
             (fun y => pure (some y))))
           αs
           (Nat.lt_succ_iff.mp
             ((params.num_sumcheck_rounds_lt (round := Fin.last _)).trans_le
               (Nat.succ_le_succ (domains.numVarsRec_le _))))
           (rs ℓ))
-    -- Decision phase - 3) a)
-    guard (∀ ℓ : Fin (params.num_queries params.num_whir_rounds),
-      f_hat_M.val.eval (fun j => (ω.subdomain k (rs ℓ)) ^ (2 ^ j.val)) = gs.get ℓ)
-    let w_hat_sum : F := ∑ b : Fin (remaining_vars - k) → Fin 2,
-      let b : Fin (remaining_vars - k) → F := fun j => ((b j).val : F)
-      s.1.weightPolynomial.val.eval
-        (Fin.cases (f_hat_M.val.eval b) (fun v : Fin remaining_vars =>
-          if h : v.val < k
-          then αs ⟨v.val, h⟩
-          else b ⟨v.val - k, by omega⟩))
-    -- Decision phase - 3) c)
-    guard (w_hat_sum = s.2.target)
+    -- Decision phase - 3) a) and 3) c)
+    guard (finalCheck ω
+      ⟨k, params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
+      s.1 s.2.target αs f_hat_M rs gs.get)
     return s
   outputOracle := Sum.inl {
     embed := ⟨Sum.inl, Sum.inl_injective⟩

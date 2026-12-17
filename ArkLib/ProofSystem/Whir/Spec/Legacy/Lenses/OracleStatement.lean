@@ -16,15 +16,6 @@ public section Public
 
 namespace Whir.Spec.OracleStatement
 
-/-- The codeword as a word indexed by the evaluation domain. -/
-def codewordWord
-  {F : Type} [Field F] [DecidableEq F]
-  {log_order : ℕ}
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  (codeword : OracleStatementPre domain .CodeWord) :
-  Fin (2 ^ log_order) → F :=
-  fun i => codeword ⟨domain i, Domain.CosetFftDomain.mem_toFinset_self⟩
-
 /-- Query the codeword at the `i`-th point of the evaluation domain. -/
 def queryCodeword
   {F : Type} [Field F] [DecidableEq F]
@@ -33,7 +24,7 @@ def queryCodeword
   (i : Fin (2 ^ log_order)) :
   OracleComp [OracleStatementPre domain]ₒ F :=
   OracleComp.queryBind (spec := [OracleStatementPre domain]ₒ)
-    ⟨.CodeWord, ⟨domain i, Domain.CosetFftDomain.mem_toFinset_self⟩⟩ (fun y => pure y)
+    ⟨.CodeWord, i⟩ (fun y => pure y)
 
 lemma simulateQ_queryCodeword
   {F : Type} [Field F] [DecidableEq F]
@@ -42,7 +33,7 @@ lemma simulateQ_queryCodeword
   (oStmt : ∀ idx, OracleStatementPre domain idx)
   (i : Fin (2 ^ log_order)) :
   simulateQ (OracleInterface.simOracle0 (OracleStatementPre domain) oStmt)
-    (queryCodeword domain i) = pure (codewordWord domain (oStmt .CodeWord) i) :=
+    (queryCodeword domain i) = pure (oStmt .CodeWord i) :=
   rfl
 
 open MvPolynomial in
@@ -95,11 +86,11 @@ lemma simulateQ_evalSumcheckPolynomial
   simulateQ (OracleInterface.simOracle0 (OracleStatementPre domain) oStmt)
     (evalSumcheckPolynomial domain statement point) =
   pure ((sumcheckPolynomial domain statement
-    (codewordWord domain (oStmt .CodeWord))).val.eval point) := by
+    (oStmt .CodeWord)).val.eval point) := by
   rw [evalSumcheckPolynomial, simulateQ_bind, Utils.simulateQ_vector_mapM_of_pure _ _ _
     (simulateQ_queryCodeword domain oStmt)]
-  have hword : (Vector.map (codewordWord domain (oStmt .CodeWord))
-      (Vector.finRange (2 ^ log_order))).get = codewordWord domain (oStmt .CodeWord) := by
+  have hword : (Vector.map (oStmt .CodeWord)
+      (Vector.finRange (2 ^ log_order))).get = oStmt .CodeWord := by
     funext i
     simp [Vector.get_eq_getElem]
   simp [hword]
@@ -131,7 +122,7 @@ where
   }
   -- The sumcheck polynomial is decoded from the codeword and composed with the weight polynomial
   materializeInput whirStatement whirOStatement _ :=
-    sumcheckPolynomial domain whirStatement (codewordWord domain (whirOStatement .CodeWord))
+    sumcheckPolynomial domain whirStatement (whirOStatement .CodeWord)
 
   -- An evaluation of the sumcheck polynomial reads the whole codeword
   simulateInput whirStatement :=

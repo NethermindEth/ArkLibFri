@@ -94,7 +94,6 @@ theorem sumcheck_challenge_spec
       (sumcheckError F degZ degX ℓ err : ℝ≥0) := by
   sorry
 
-omit [DecidableEq F] in
 /-- Out-of-domain sample (Theorem 5.2 item 2, Lemma 4.25 of [ACFY24b]). -/
 theorem outOfDomain_challenge_spec
     (domain : Domain.SmoothCosetFftDomain log_order F)
@@ -131,11 +130,11 @@ theorem shift_challenge_spec
     (h_state : ((statement, sumcheckStatement), oracleStatement) ∉
       (relationMid domain num_vars k δ).language)
     (h_ood : ¬ OodCollision domain' (num_vars - k)
-      (OracleStatement.codewordWord domain' (oracleStatement' .CodeWord)) δ' z0) :
+      (oracleStatement' .CodeWord) δ' z0) :
     Pr{let c ← $ᵗ ((Fin t → Fin (2 ^ (log_order - k))) × F)}[
       (foldOutputStatement domain k statement sumcheckStatement
           (ProximityGap.iteratedFoldWord domain
-            (OracleStatement.codewordWord domain (oracleStatement .CodeWord))
+            (oracleStatement .CodeWord)
             k sumcheckStatement.challenges)
           z0 y0 c.1 c.2,
         oracleStatement') ∈
@@ -160,7 +159,7 @@ theorem final_challenge_spec
     Pr{let rs ← $ᵗ (Fin t → Fin (2 ^ (log_order - k)))}[
       finalChecks domain k statement sumcheckStatement
         (ProximityGap.iteratedFoldWord domain
-          (OracleStatement.codewordWord domain (oracleStatement .CodeWord))
+          (oracleStatement .CodeWord)
           k sumcheckStatement.challenges)
         f_hat rs] ≤
       (finalError t δ : ℝ≥0) := by
@@ -193,7 +192,7 @@ theorem foldVerifier_spec
       out ≠
         (foldOutputStatement domain k statement sumcheckStatement
           (ProximityGap.iteratedFoldWord domain
-            (OracleStatement.codewordWord domain (oracleStatement .CodeWord))
+            (oracleStatement .CodeWord)
             k sumcheckStatement.challenges)
           (transcript.challenges foldPSpec.outOfDomainSample)
           (transcript.messages foldPSpec.outOfDomainAnswer)
@@ -239,9 +238,7 @@ theorem verifierFinal_spec
           statement sumcheckStatement
           (ProximityGap.iteratedFoldWord
             (domains.domain params.num_whir_rounds)
-            (OracleStatement.codewordWord
-              (domains.domain params.num_whir_rounds)
-              (oracleStatement .CodeWord))
+            (oracleStatement .CodeWord)
             (params.num_sumcheck_rounds params.num_whir_rounds)
             sumcheckStatement.challenges)
           (transcript.messages ⟨0, rfl⟩)
@@ -306,12 +303,12 @@ theorem foldReduction_rbrSoundness
     (fun i stmt tr ↦
       (∃ h : i.val.val = 1,
         OodCollision domain' (num_vars - k)
-          (OracleStatement.codewordWord domain' (tr.read 0 (by simp)))
+          (tr.read 0 (by simp))
           δ' (tr.read 1 (by simp [h]))) ∨
       (∃ h : i.val.val = 3,
         (foldOutputStatement domain k stmt.1.1 stmt.1.2
             (ProximityGap.iteratedFoldWord domain
-              (OracleStatement.codewordWord domain (stmt.2 .CodeWord))
+              (stmt.2 .CodeWord)
               k stmt.1.2.challenges)
             (tr.read 1 (by simp [h])) (tr.read 2 (by simp [h]))
             (tr.read 3 (by simp [h])).1 (tr.read 3 (by simp [h])).2,
@@ -333,7 +330,7 @@ theorem foldReduction_rbrSoundness
     · refine le_trans (prEvent_mono _ _ _ ?_)
         (outOfDomain_challenge_spec domain' (num_vars - k) δ' ℓ
           h_domain' h_list
-          (OracleStatement.codewordWord domain' (tr.read 0 (by simp))))
+          (tr.read 0 (by simp)))
       rintro c (⟨_, h_ood⟩ | ⟨h, _⟩)
       · simpa using h_ood
       · exact absurd h (by simp)
@@ -373,9 +370,7 @@ theorem reductionFinal_rbrSoundness
         stmt.1.1 stmt.1.2
         (ProximityGap.iteratedFoldWord
           (domains.domain params.num_whir_rounds)
-          (OracleStatement.codewordWord
-            (domains.domain params.num_whir_rounds)
-            (stmt.2 .CodeWord))
+          (stmt.2 .CodeWord)
           (params.num_sumcheck_rounds params.num_whir_rounds)
           stmt.1.2.challenges)
         (tr.read 0 (by simp))

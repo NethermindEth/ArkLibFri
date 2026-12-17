@@ -69,25 +69,11 @@ noncomputable def proverFinal
     sendMessage := fun i state ↦
       match i with
       | ⟨0, _⟩ =>
-        let ⟨f_hat, f_hat_degree⟩ := state.2.f_hat
-        letI num_vars := (numVarsRec num_vars params.num_sumcheck_rounds lastRound.val)
-        letI num_args := num_vars - params.num_sumcheck_rounds params.num_whir_rounds
-        let challenges := MvPolynomial.C ∘ state.1.1.2.challenges
-        let args : Fin num_args → MvPolynomial (Fin num_args) F :=
-          fun (i : Fin num_args) ↦ MvPolynomial.X i
-        let h_remaining_vars : remaining_vars = last_num_sumcheck_rounds.val + num_args := by grind
-        let f_hat_applied := f_hat.eval₂
-          MvPolynomial.C
-          (fun i =>
-            (Fin.vappend challenges args)
-            (Fin.cast h_remaining_vars i))
-        let f_hat_applied_degree := Utils.eval₂_vappend_C_X_mem_restrictDegree_one
-            h_remaining_vars
-            challenges
-            (fun _ => ⟨_, rfl⟩)
-            f_hat
-            f_hat_degree
-        pure ⟨⟨f_hat_applied, f_hat_applied_degree⟩, state⟩
+        pure
+          ⟨MvPolynomial.fixPrefix _
+            ⟨params.num_sumcheck_rounds params.num_whir_rounds,
+              params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
+            state.2.f_hat state.1.1.2.challenges, state⟩
       | ⟨1, h⟩ => nomatch h
     receiveChallenge := fun i s ↦
       match i with

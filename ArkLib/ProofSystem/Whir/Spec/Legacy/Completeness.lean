@@ -36,7 +36,7 @@ def relationPre
       ) :=
   { x |
     IsHonest domain 0 x.1.1 x.1.1.target Fin.elim0
-      (OracleStatement.codewordWord domain (x.1.2 .CodeWord)) x.2.f_hat }
+      (x.1.2 .CodeWord) x.2.f_hat }
 
 /-- `IsHonest` after the sumcheck. -/
 def relationMid
@@ -54,7 +54,7 @@ def relationMid
       ) :=
   { x |
     IsHonest domain num_sumcheck_rounds x.1.1.1 x.1.1.2.target x.1.1.2.challenges
-      (OracleStatement.codewordWord domain (x.1.2 .CodeWord)) x.2.f_hat }
+      (x.1.2 .CodeWord) x.2.f_hat }
 
 variable {ι : Type} {oSpec : OracleSpec ι} {σ : Type}
   (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))

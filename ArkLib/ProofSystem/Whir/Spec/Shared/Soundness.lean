@@ -21,21 +21,12 @@ namespace Spec
 open LinearMvExtension
 open scoped NNReal
 
-variable {F : Type} [Field F]
+variable {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
 
-/-- `û`. -/
-noncomputable def codewordMle
-    (domain : Domain.SmoothCosetFftDomain log_order F)
-    (m : ℕ)
-    (u : Fin (2 ^ log_order) → F) :
-    MvPolynomial (Fin m) F :=
-  haveI := Classical.propDecidable
-  if h : u ∈ ReedSolomon.code (domain : Fin (2 ^ log_order) ↪ F) (2 ^ m)
-  then linearMvExtension (ReedSolomon.toPolynomialLT ⟨u, h⟩)
-  else 0
-
-/-- There are distinct `u, u' ∈ Λ(RS[F, L, m], f, δ)` with `û(pow(z, m)) = û'(pow(z, m))`. -/
+/-- There are distinct polynomials of degree less than `2 ^ m` whose evaluations on `L` are
+`δ`-close to `f` and that agree at `z`: distinct `u, u' ∈ Λ(RS[F, L, m], f, δ)` with
+`û(pow(z, m)) = û'(pow(z, m))`. -/
 def OodCollision
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (m : ℕ)
@@ -43,14 +34,11 @@ def OodCollision
     (δ : ℝ≥0)
     (z : F) :
     Prop :=
-  ∃ u ∈ Code.closeCodewordsRel
-      (ReedSolomon.code (domain : Fin (2 ^ log_order) ↪ F) (2 ^ m) :
-        Set (Fin (2 ^ log_order) → F)) f δ,
-    ∃ u' ∈ Code.closeCodewordsRel
-      (ReedSolomon.code (domain : Fin (2 ^ log_order) ↪ F) (2 ^ m) :
-        Set (Fin (2 ^ log_order) → F)) f δ,
-    u ≠ u' ∧
-    (codewordMle domain m u).eval (powPoint m z) = (codewordMle domain m u').eval (powPoint m z)
+  ∃ p ∈ Polynomial.degreeLT F (2 ^ m), ∃ p' ∈ Polynomial.degreeLT F (2 ^ m),
+    p ≠ p' ∧
+    (δᵣ(f, ReedSolomon.evalOnPoints (domain : Fin (2 ^ log_order) ↪ F) p) : ℝ≥0) ≤ δ ∧
+    (δᵣ(f, ReedSolomon.evalOnPoints (domain : Fin (2 ^ log_order) ↪ F) p') : ℝ≥0) ≤ δ ∧
+    p.eval z = p'.eval z
 
 /-- `ε^fold`. -/
 noncomputable def sumcheckError (F : Type) [Fintype F] (degZ degX : ℕ) (ℓ err : ℝ≥0) : ℝ≥0 :=

@@ -108,15 +108,15 @@ noncomputable def foldRound
   protocol
     input (statement, α), oracles f, witness w
     prover sends oracle g : Fin (2 ^ log_order') → F :=
-      encode domain' (foldMle k w.f_hat α)
+      encode domain' (fixPrefix _ k w.f_hat α)
     verifier sends challenge z0 : F
-    prover sends y0 : F := (foldMle k w.f_hat α).val.eval (powPoint (num_vars - k) z0)
+    prover sends y0 : F := (LinearMvExtension.powAlgHom (fixPrefix _ k w.f_hat α).val).eval z0
     verifier sends challenge c : (Fin t → Fin (2 ^ (log_order - k))) × F
     verifier runs vals := readFold domain f α (by omega) c.1
     output
       (nextStatement domain k statement.weightPolynomial statement.target α z0 y0 c.1 c.2 vals,
         Fin.elim0),
-      oracles g, witness ⟨foldMle k w.f_hat α⟩
+      oracles g, witness ⟨fixPrefix _ k w.f_hat α⟩
 
 /-- The final round. -/
 noncomputable def finalRound
@@ -131,7 +131,7 @@ noncomputable def finalRound
       (WitnessPreSumcheck F num_vars) (WitnessPreSumcheck F num_vars) :=
   protocol
     input (statement, α), oracles f, witness w
-    prover sends f_hat : F⦃≤ 1⦄[X Fin (num_vars - k)] := foldMle k w.f_hat α
+    prover sends f_hat : F⦃≤ 1⦄[X Fin (num_vars - k)] := fixPrefix _ k w.f_hat α
     verifier sends challenge rs : Fin t → Fin (2 ^ (log_order - k))
     verifier runs vals := readFold domain f α (by omega) rs
     verifier checks "final" : finalCheck domain k statement statement.target α f_hat rs vals
