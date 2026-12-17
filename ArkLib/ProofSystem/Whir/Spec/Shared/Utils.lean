@@ -63,6 +63,83 @@ theorem simulateQ_vector_mapM_of_pure {ι : Type} {spec : OracleSpec ι} {r : Ty
   simp only [hf, List.mapM_pure, map_pure, Vector.toArray_map]
   exact congrArg pure (Array.ext' (by simp))
 
+/-- A monad morphism maps a `List.mapM` whose every step it sends to a pure value to a pure
+value. -/
+theorem list_mapM_hom_of_pure {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m]
+    [LawfulMonad n]
+    (φ : ∀ {β : Type}, m β → n β)
+    (h_pure : ∀ {β : Type} (b : β), φ (pure b : m β) = pure b)
+    (h_bind : ∀ {β γ : Type} (x : m β) (g : β → m γ), φ (x >>= g) = φ x >>= fun b ↦ φ (g b))
+    {α β : Type} (f : α → m β) (g : α → β) (hf : ∀ a, φ (f a) = pure (g a)) (l : List α) :
+    φ (l.mapM f) = pure (l.map g) := by
+  induction l with
+  | nil => simp [h_pure]
+  | cons a l ih =>
+    rw [List.mapM_cons, h_bind, hf, pure_bind, h_bind, ih, pure_bind, h_pure, List.map_cons]
+
+/-- A monad morphism maps a `Vector.mapM` whose every step it sends to a pure value to a pure
+value. -/
+theorem vector_mapM_hom_of_pure {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m]
+    [LawfulMonad n]
+    (φ : ∀ {β : Type}, m β → n β)
+    (h_pure : ∀ {β : Type} (b : β), φ (pure b : m β) = pure b)
+    (h_bind : ∀ {β γ : Type} (x : m β) (g : β → m γ), φ (x >>= g) = φ x >>= fun b ↦ φ (g b))
+    {α β : Type} {k : ℕ} (f : α → m β) (g : α → β) (hf : ∀ a, φ (f a) = pure (g a))
+    (xs : Vector α k) :
+    φ (xs.mapM f) = pure (xs.map g) := by
+  have h_map : ∀ {β γ : Type} (h : β → γ) (x : m β), φ (h <$> x) = h <$> φ x := by
+    intro β γ h x
+    rw [← bind_pure_comp, h_bind, ← bind_pure_comp]
+    simp only [h_pure]
+  apply Vector.map_toArray_inj.mp
+  rw [← h_map, Vector.toArray_mapM, Array.mapM_eq_mapM_toList, h_map,
+    list_mapM_hom_of_pure φ h_pure h_bind f g hf]
+  simp only [map_pure, Vector.toArray_map]
+  exact congrArg pure (Array.ext' (by simp))
+
+section OptionT
+
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {κ : Type} {specOut : OracleSpec.{0, 0} κ}
+
+/-- A bind whose first step simulates to a present value simulates as its continuation. -/
+theorem simulateQ_run_bind_of_pure (impl : QueryImpl spec (OracleComp specOut)) {α β : Type}
+    (x : OptionT (OracleComp spec) α) (g : α → OptionT (OracleComp spec) β) (a : α)
+    (hx : simulateQ impl x.run = pure (some a)) :
+    simulateQ impl (x >>= g).run = simulateQ impl (g a).run := by
+  rw [OptionT.run_bind, Option.elimM, simulateQ_bind, hx, pure_bind]
+  rfl
+
+/-- Simulating the run of an optional computation is a monad morphism: `pure`. -/
+theorem simulateQ_run_pure (impl : QueryImpl spec (OracleComp specOut)) {β : Type} (b : β) :
+    OptionT.mk (simulateQ impl (pure b : OptionT (OracleComp spec) β).run) = pure b := by
+  rw [OptionT.run_pure, simulateQ_pure]
+  rfl
+
+/-- Simulating the run of an optional computation is a monad morphism: `>>=`. -/
+theorem simulateQ_run_bind (impl : QueryImpl spec (OracleComp specOut)) {β γ : Type}
+    (x : OptionT (OracleComp spec) β) (g : β → OptionT (OracleComp spec) γ) :
+    OptionT.mk (simulateQ impl (x >>= g).run) =
+      OptionT.mk (simulateQ impl x.run) >>= fun b ↦ OptionT.mk (simulateQ impl (g b).run) := by
+  refine OptionT.ext ?_
+  simp only [OptionT.run_bind, OptionT.run_mk, Option.elimM, simulateQ_bind]
+  refine bind_congr fun o ↦ ?_
+  cases o <;> simp
+
+/-- A `Vector.mapM` whose every step simulates to a present value simulates to the vector of
+these values. -/
+theorem simulateQ_run_vector_mapM_of_pure (impl : QueryImpl spec (OracleComp specOut))
+    {α β : Type} {k : ℕ} (f : α → OptionT (OracleComp spec) β) (g : α → β)
+    (hf : ∀ a, simulateQ impl (f a).run = pure (some (g a))) (xs : Vector α k) :
+    simulateQ impl (xs.mapM f).run = pure (some (xs.map g)) := by
+  have h := vector_mapM_hom_of_pure
+    (m := OptionT (OracleComp spec)) (n := OptionT (OracleComp specOut))
+    (fun x ↦ OptionT.mk (simulateQ impl x.run))
+    (fun b ↦ simulateQ_run_pure impl b) (fun x g ↦ simulateQ_run_bind impl x g)
+    f g (fun a ↦ by rw [hf]; rfl) xs
+  exact congrArg OptionT.run h
+
+end OptionT
+
 section WeightPolynomialDegree
 
 open MvPolynomial
@@ -112,6 +189,21 @@ noncomputable def foldWeight {F : Type} [Field F] {n k : ℕ}
       then C (α ⟨x.val, h⟩)
       else X (Fin.mk (x.val - k + 1) (by omega))))
     ω
+
+/-- `ŵ(Z, α, X)` with no `α` is `ŵ`. -/
+theorem foldWeight_elim0 {F : Type} [Field F] {m : ℕ} (w : MvPolynomial (Fin (m + 1)) F) :
+    foldWeight w (Fin.elim0 : Fin 0 → F) = w := by
+  unfold foldWeight
+  have h : (Fin.cases (X 0) (fun (x : Fin m) => if h : x.val < 0
+      then C ((Fin.elim0 : Fin 0 → F) ⟨x.val, h⟩)
+      else X (Fin.mk (x.val - 0 + 1) (by omega))) :
+      Fin (m + 1) → MvPolynomial (Fin (m - 0 + 1)) F) = X := by
+    funext i
+    refine Fin.cases rfl (fun x ↦ ?_) i
+    simp only [Fin.cases_succ, Nat.not_lt_zero, dite_false]
+    rfl
+  rw [h]
+  exact eval₂_eta w
 
 /-- `ŵ(Z, α, X)` has the same individual degree bounds as `ŵ`. -/
 theorem foldWeight_degreeOf_le {F : Type} [Field F]

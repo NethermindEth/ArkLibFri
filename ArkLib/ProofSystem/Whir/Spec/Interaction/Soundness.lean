@@ -100,7 +100,8 @@ theorem outOfDomain_challenge_spec
     (f : Fin (2 ^ log_order) → F) :
     Pr{let z ← $ᵗ F}[OodCollision domain m f δ z] ≤
       (outOfDomainError F m ℓ : ℝ≥0) := by
-  sorry
+  have : Inhabited F := ⟨0⟩
+  exact prEvent_uniformSample_le_of_mass _ _ (oodCollision_mass domain m δ ℓ h_domain h_list f)
 
 /-- Shift queries and combination randomness (Theorem 5.2 item 3, Claim 5.4 of [ACFY24b]). -/
 theorem shift_challenge_spec
@@ -111,7 +112,6 @@ theorem shift_challenge_spec
     (t : ℕ)
     (δ δ' ℓ : ℝ≥0)
     (h_domain : num_vars ≤ log_order)
-    (h_domain' : num_vars ≤ log_order')
     (h_list : Code.IsListDecodable
       (ReedSolomon.code (domain' : Fin (2 ^ log_order') ↪ F) (2 ^ num_vars) :
         Set (Fin (2 ^ log_order') → F)) δ' ℓ)
@@ -127,9 +127,19 @@ theorem shift_challenge_spec
         (Fin.elim0 : Fin 0 → F)), g) ∈
         roundLanguage domain' δ' 0] ≤
       (shiftError F t δ ℓ : ℝ≥0) := by
-  sorry
+  have : Inhabited F := ⟨0⟩
+  refine prEvent_uniformSample_le_of_mass _ _
+    (le_trans (MeasureTheory.measure_mono fun c h_c ↦ ?_)
+      (shift_mass domain domain' t δ δ' ℓ h_domain h_list statement.weightPolynomial
+        statement.target f g z0 y0 h_state h_ood))
+  have h : δᵣ(g, ReedSolomon.constrainedCode (domain'.subdomain 0) num_vars
+      (Utils.foldWeight (nextStatement domain statement.weightPolynomial statement.target z0 y0
+        c.1 c.2 (fun j ↦ f (c.1 j))).weightPolynomial.val (Fin.elim0 : Fin 0 → F))
+      (nextStatement domain statement.weightPolynomial statement.target z0 y0 c.1 c.2
+        (fun j ↦ f (c.1 j))).target) ≤ δ' := h_c
+  rwa [Utils.foldWeight_elim0, Domain.CosetFftDomain.subdomain_zero_eq_self] at h
 
-omit [Fintype F] in
+omit [Fintype F] [SampleableType F] in
 /-- Final queries (Theorem 5.2 item 5 of [ACFY24b]). -/
 theorem final_challenge_spec
     (domain : Domain.SmoothCosetFftDomain log_order F)
@@ -143,8 +153,9 @@ theorem final_challenge_spec
     Pr{let rs ← $ᵗ (Fin t → Fin (2 ^ log_order))}[
       finalCheck domain statement.weightPolynomial statement.target f_hat rs
         (fun ℓ ↦ f (rs ℓ))] ≤
-      (finalError t δ : ℝ≥0) := by
-  sorry
+      (finalError t δ : ℝ≥0) :=
+  prEvent_uniformSample_le_of_mass _ _
+    (finalCheck_mass domain δ h_domain statement.weightPolynomial statement.target f f_hat h_state)
 
 end Challenges
 
@@ -319,7 +330,7 @@ theorem codeSwitch_rbrSoundness
       refine ⟨outOfDomain_challenge_spec domain' num_vars δ' ℓ h_domain' h_list g,
         fun z0 h_ood ↦ ?_⟩
       intro y0
-      exact ⟨shift_challenge_spec domain domain' t δ δ' ℓ h_domain h_domain' h_list
+      exact ⟨shift_challenge_spec domain domain' t δ δ' ℓ h_domain h_list
         x.1 x.2 g z0 y0 h_x h_ood, fun _ _ ↦ trivial⟩)
     fun x _ tr _ h_out ↦ ?_
   obtain ⟨statement, f⟩ := x
@@ -327,7 +338,7 @@ theorem codeSwitch_rbrSoundness
   rw [eval_codeSwitch domain domain' t] at h_out
   exact Or.inr (Or.inl h_out)
 
-omit [Fintype F] in
+omit [Fintype F] [SampleableType F] in
 /-- Round-by-round soundness of the final round (Theorem 5.2 item 5 of [ACFY24b]). -/
 theorem finalRound_rbrSoundness
     (domain : Domain.SmoothCosetFftDomain log_order F)

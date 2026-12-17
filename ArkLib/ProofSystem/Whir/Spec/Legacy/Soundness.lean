@@ -91,6 +91,8 @@ theorem sumcheck_challenge_spec
             Sumcheck.Spec.StatementRound F num_vars j.succ)),
         oracleStatement) ∈ (relationMid domain num_vars j.succ δ).language] ≤
       (sumcheckError F degZ degX ℓ err : ℝ≥0) := by
+  have : Inhabited F := ⟨0⟩
+  refine prEvent_uniformSample_le_of_mass _ _ ?_
   sorry
 
 /-- Out-of-domain sample (Theorem 5.2 item 2, Lemma 4.25 of [ACFY24b]). -/
@@ -105,7 +107,8 @@ theorem outOfDomain_challenge_spec
     (f : Fin (2 ^ log_order) → F) :
     Pr{let z ← $ᵗ F}[OodCollision domain m f δ z] ≤
       (outOfDomainError F m ℓ : ℝ≥0) := by
-  sorry
+  have : Inhabited F := ⟨0⟩
+  exact prEvent_uniformSample_le_of_mass _ _ (oodCollision_mass domain m δ ℓ h_domain h_list f)
 
 /-- Shift queries and combination randomness (Theorem 5.2 item 3, Claim 5.4 of [ACFY24b]). -/
 theorem shift_challenge_spec
@@ -117,7 +120,6 @@ theorem shift_challenge_spec
     (t : ℕ)
     (δ δ' ℓ : ℝ≥0)
     (h_domain : num_vars ≤ log_order)
-    (h_domain' : num_vars - k ≤ log_order')
     (h_list : Code.IsListDecodable
       (ReedSolomon.code (domain' : Fin (2 ^ log_order') ↪ F) (2 ^ (num_vars - k)) :
         Set (Fin (2 ^ log_order') → F)) δ' ℓ)
@@ -139,9 +141,23 @@ theorem shift_challenge_spec
         oracleStatement') ∈
         (relationPre domain' (num_vars - k) δ').language] ≤
       (shiftError F t δ ℓ : ℝ≥0) := by
-  sorry
+  have : Inhabited F := ⟨0⟩
+  have h_far : ¬ δᵣ(
+      ProximityGap.iteratedFoldWord domain (oracleStatement .CodeWord) k
+        sumcheckStatement.challenges,
+      ReedSolomon.constrainedCode (domain.subdomain k) (num_vars - k)
+        (statement.weightPolynomial.fold sumcheckStatement.challenges).val
+        sumcheckStatement.target) ≤ δ :=
+    fun h ↦ h_state ((Set.mem_language_iff _ _).mpr ⟨⟨⟨0, zero_mem _⟩⟩, h⟩)
+  refine prEvent_uniformSample_le_of_mass _ _
+    (le_trans (MeasureTheory.measure_mono fun c h_c ↦ ?_)
+      (shift_mass (domain.subdomain k) domain' t δ δ' ℓ (by omega) h_list
+        (statement.weightPolynomial.fold sumcheckStatement.challenges) sumcheckStatement.target
+        _ (oracleStatement' .CodeWord) z0 y0 h_far h_ood))
+  obtain ⟨_, h_w⟩ := (Set.mem_language_iff _ _).mp h_c
+  exact h_w
 
-omit [Fintype F] in
+omit [Fintype F] [SampleableType F] in
 /-- Final queries (Theorem 5.2 item 5 of [ACFY24b]). -/
 theorem final_challenge_spec
     (domain : Domain.SmoothCosetFftDomain log_order F)
@@ -162,7 +178,15 @@ theorem final_challenge_spec
           k sumcheckStatement.challenges)
         f_hat rs] ≤
       (finalError t δ : ℝ≥0) := by
-  sorry
+  have h_far : ¬ δᵣ(
+      ProximityGap.iteratedFoldWord domain (oracleStatement .CodeWord) k
+        sumcheckStatement.challenges,
+      ReedSolomon.constrainedCode (domain.subdomain k) (num_vars - k)
+        (statement.weightPolynomial.fold sumcheckStatement.challenges).val
+        sumcheckStatement.target) ≤ δ :=
+    fun h ↦ h_state ((Set.mem_language_iff _ _).mpr ⟨⟨⟨0, zero_mem _⟩⟩, h⟩)
+  exact prEvent_uniformSample_le_of_mass _ _
+    (finalCheck_mass (domain.subdomain k) δ (by omega) _ _ _ f_hat h_far)
 
 end Challenges
 
@@ -170,6 +194,68 @@ section Verifiers
 
 variable {ι : Type} {oSpec : OracleSpec ι} {σ : Type}
   (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+
+omit [Fintype F] in
+/-- The run of `foldVerifier` on a transcript returns `foldOutputStatement` and the folded
+function: each read of `f` simulates to its value, so the folds are the pure folds
+(`simulateQ_foldAtPointRec`). -/
+theorem foldVerifier_run
+    [NeZero degZ] [NeZero degX]
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    {log_order' : ℕ}
+    (domain' : Domain.SmoothCosetFftDomain log_order' F)
+    (k : Fin (num_vars + 1))
+    (t : ℕ)
+    (h_domain : num_vars ≤ log_order)
+    (statement : Statement F num_vars degZ degX)
+    (sumcheckStatement : Sumcheck.Spec.StatementRound F num_vars k)
+    (oracleStatement : ∀ i, OracleStatementPre domain i)
+    (transcript : FullTranscript (foldPSpec domain domain' k t)) :
+    (foldVerifier oSpec domain domain' num_vars k t h_domain).toVerifier.run
+        ((statement, sumcheckStatement), oracleStatement) transcript =
+      pure (foldOutputStatement domain k statement sumcheckStatement
+          (ProximityGap.iteratedFoldWord domain
+            (oracleStatement .CodeWord)
+            k sumcheckStatement.challenges)
+          (transcript.challenges foldPSpec.outOfDomainSample)
+          (transcript.messages foldPSpec.outOfDomainAnswer)
+          (transcript.challenges foldPSpec.shiftQueriesAndCombinationRandomness).1
+          (transcript.challenges foldPSpec.shiftQueriesAndCombinationRandomness).2,
+        (fun i : OracleIdxPre ↦ match i with
+          | .CodeWord => transcript.messages foldPSpec.foldedFunction :
+          ∀ i, OracleStatementPre domain' i)) := by
+  have h_word (i : Fin (2 ^ log_order)) :
+      simulateQ (OracleInterface.simOracle2 oSpec oracleStatement transcript.messages)
+        (Oracle.codeWord (oSpec := oSpec) (domain := domain) (domain' := domain')
+          (num_sumcheck_rounds := k) (num_queries := t) i) =
+        pure (oracleStatement .CodeWord i) :=
+    rfl
+  have h_fold (j : Fin (2 ^ (log_order - k))) :=
+    simulateQ_foldAtPointRec
+      (OracleInterface.simOracle2 oSpec oracleStatement transcript.messages) domain _
+      (oracleStatement .CodeWord) h_word sumcheckStatement.challenges (by omega) j
+  have h_vals :
+      (Vector.map
+        (fun j ↦ foldAtPointRec (m := Id) domain (oracleStatement .CodeWord)
+          sumcheckStatement.challenges (by omega)
+          (Challenges.shiftQueries transcript.challenges j))
+        (Vector.finRange t)).get =
+      ProximityGap.iteratedFoldWord domain (oracleStatement .CodeWord) k
+        sumcheckStatement.challenges ∘ Challenges.shiftQueries transcript.challenges := by
+    funext j
+    simp [Vector.get_eq_getElem, ← foldAtPointRec_eq_iteratedFoldWord domain
+      (oracleStatement .CodeWord) sumcheckStatement.challenges (by omega)]
+  simp only [Verifier.run, OracleVerifier.toVerifier, foldVerifier]
+  rw [Utils.simulateQ_run_bind_of_pure _ _ _ _
+    (Utils.simulateQ_run_vector_mapM_of_pure _ _
+      (fun j ↦ foldAtPointRec (m := Id) domain (oracleStatement .CodeWord)
+        sumcheckStatement.challenges (by omega)
+        (Challenges.shiftQueries transcript.challenges j))
+      (fun j ↦ by simp [h_fold]) _)]
+  erw [Utils.simulateQ_run_bind_of_pure _ _ _ (transcript.messages foldPSpec.outOfDomainAnswer)
+    (by simp; rfl)]
+  rw [OptionT.run_pure, simulateQ_pure, map_pure, Option.map_some, h_vals]
+  rfl
 
 omit [Fintype F] in
 /-- `foldVerifier` outputs `foldOutputStatement` and the folded function. -/
@@ -200,7 +286,97 @@ theorem foldVerifier_spec
         (fun i : OracleIdxPre ↦ match i with
           | .CodeWord => transcript.messages foldPSpec.foldedFunction :
           ∀ i, OracleStatementPre domain' i))] = 0 := by
-  sorry
+  have : Inhabited σ := ⟨init.defaultResult⟩
+  rw [foldVerifier_run]
+  exact prEvent_mk_bind_pure_eq_zero init (some _) _ fun a h_a h_ne ↦
+    h_ne (Option.some.inj h_a).symm
+
+omit [Fintype F] in
+/-- The run of `verifierFinal` on a transcript returns its input if `finalChecks` holds on the
+folds of `f`, and fails otherwise. -/
+theorem verifierFinal_run
+    [Inhabited F]
+    (params : FoldingParams num_vars)
+    (domains : Domains F params)
+    (statement :
+      StatementRound F num_vars degZ degX params.num_sumcheck_rounds
+        (Fin.last params.num_whir_rounds))
+    (sumcheckStatement :
+      Sumcheck.Spec.StatementRound F
+        (numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds)
+        ⟨params.num_sumcheck_rounds params.num_whir_rounds,
+          params.num_sumcheck_rounds_lt (round := Fin.last _)⟩)
+    (oracleStatement :
+      ∀ i, OracleStatementPre
+        (domains.domain params.num_whir_rounds) i)
+    (transcript :
+      FullTranscript
+        (pSpecFinal F
+          (numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds -
+            params.num_sumcheck_rounds params.num_whir_rounds)
+          (params.num_queries params.num_whir_rounds)
+          (params.num_sumcheck_rounds params.num_whir_rounds)
+          (domains.domain params.num_whir_rounds))) :
+    (verifierFinal oSpec params domains).toVerifier.run
+        ((statement, sumcheckStatement), oracleStatement) transcript =
+      if finalChecks
+          (domains.domain params.num_whir_rounds)
+          ⟨params.num_sumcheck_rounds params.num_whir_rounds,
+            params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
+          statement sumcheckStatement
+          (ProximityGap.iteratedFoldWord
+            (domains.domain params.num_whir_rounds)
+            (oracleStatement .CodeWord)
+            (params.num_sumcheck_rounds params.num_whir_rounds)
+            sumcheckStatement.challenges)
+          (transcript.messages ⟨0, rfl⟩)
+          (transcript.challenges ⟨1, rfl⟩)
+      then pure ((statement, sumcheckStatement), oracleStatement) else failure := by
+  have h_k : params.num_sumcheck_rounds params.num_whir_rounds ≤
+      domains.log_order params.num_whir_rounds :=
+    Nat.lt_succ_iff.mp
+      ((params.num_sumcheck_rounds_lt (round := Fin.last _)).trans_le
+        (Nat.succ_le_succ (domains.numVarsRec_le _)))
+  have h_fold (j : Fin (2 ^ (domains.log_order params.num_whir_rounds -
+      params.num_sumcheck_rounds params.num_whir_rounds))) :=
+    congrArg OptionT.run (foldAtPointRec_hom
+      (m := OptionT (OracleComp _)) (n := OptionT (OracleComp oSpec))
+      (fun x ↦ OptionT.mk
+        (simulateQ (OracleInterface.simOracle2 oSpec oracleStatement transcript.messages) x.run))
+      (fun b ↦ Utils.simulateQ_run_pure _ b) (fun x g ↦ Utils.simulateQ_run_bind _ x g)
+      (domains.domain params.num_whir_rounds)
+      (fun i ↦ OptionT.mk (OracleComp.queryBind
+        (Sum.inr (Sum.inl ⟨.CodeWord, i⟩)) (fun y ↦ pure (some y))))
+      (oracleStatement .CodeWord) (fun _ ↦ rfl) sumcheckStatement.challenges h_k j)
+  simp only [Verifier.run, OracleVerifier.toVerifier, verifierFinal]
+  erw [Utils.simulateQ_run_bind_of_pure _ _ _ (transcript.messages ⟨0, rfl⟩) rfl]
+  erw [Utils.simulateQ_run_bind_of_pure _ _ _ _
+    (Utils.simulateQ_run_vector_mapM_of_pure _ _
+      (fun ℓ ↦ foldAtPointRec (m := Id) (domains.domain params.num_whir_rounds)
+        (oracleStatement .CodeWord) sumcheckStatement.challenges h_k
+        (transcript.challenges ⟨1, rfl⟩ ℓ))
+      (fun ℓ ↦ h_fold _) _)]
+  have h_vals :
+      (Vector.map
+        (fun ℓ ↦ foldAtPointRec (m := Id) (domains.domain params.num_whir_rounds)
+          (oracleStatement .CodeWord) sumcheckStatement.challenges h_k
+          (transcript.challenges ⟨1, rfl⟩ ℓ))
+        (Vector.finRange (params.num_queries params.num_whir_rounds))).get =
+      ProximityGap.iteratedFoldWord (domains.domain params.num_whir_rounds)
+        (oracleStatement .CodeWord) (params.num_sumcheck_rounds params.num_whir_rounds)
+        sumcheckStatement.challenges ∘ transcript.challenges ⟨1, rfl⟩ := by
+    funext ℓ
+    simp [Vector.get_eq_getElem, ← foldAtPointRec_eq_iteratedFoldWord
+      (domains.domain params.num_whir_rounds) (oracleStatement .CodeWord)
+      sumcheckStatement.challenges h_k]
+  rw [h_vals]
+  split_ifs with h_c
+  · rw [guard, ite_eq_left h_c, pure_bind, OptionT.run_pure, simulateQ_pure, map_pure,
+      Option.map_some]
+    rfl
+  · rw [guard, ite_eq_right h_c, failure_bind, OptionT.run_failure, simulateQ_pure, map_pure,
+      Option.map_none]
+    rfl
 
 omit [Fintype F] in
 /-- `verifierFinal` accepts only if `finalChecks` holds, and outputs its input. -/
@@ -243,7 +419,12 @@ theorem verifierFinal_spec
           (transcript.messages ⟨0, rfl⟩)
           (transcript.challenges ⟨1, rfl⟩) ∧
         out = ((statement, sumcheckStatement), oracleStatement))] = 0 := by
-  sorry
+  have : Inhabited σ := ⟨init.defaultResult⟩
+  rw [verifierFinal_run]
+  split_ifs with h_c
+  · exact prEvent_mk_bind_pure_eq_zero init (some _) _ fun a h_a h_p ↦
+      h_p ⟨h_c, (Option.some.inj h_a).symm⟩
+  · exact prEvent_mk_bind_pure_eq_zero init none _ fun a h_a ↦ nomatch h_a
 
 end Verifiers
 
@@ -335,7 +516,7 @@ theorem foldReduction_rbrSoundness
       · exact absurd h (by simp)
     · exact nomatch h_dir
     · refine le_trans (prEvent_mono _ _ _ ?_)
-        (shift_challenge_spec domain domain' k t δ δ' ℓ h_domain h_domain' h_list
+        (shift_challenge_spec domain domain' k t δ δ' ℓ h_domain h_list
           statement sumcheckStatement oracleStatement
           (fun i : OracleIdxPre ↦ match i with
             | .CodeWord => tr.read 0 (by simp))
