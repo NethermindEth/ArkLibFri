@@ -21,17 +21,16 @@ namespace Spec
 noncomputable def proverFinal
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {OSpecIdx : Type}
-  {log_order : ℕ}
   {num_vars degZ degX : ℕ}
   (oSpec : OracleSpec OSpecIdx)
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars log_order) :
+  (params : FoldingParams num_vars)
+  (domains : Domains F params) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
     ⟨params.num_sumcheck_rounds params.num_whir_rounds,
       params.num_sumcheck_rounds_lt (round := lastRound)⟩
-  letI domainRound := (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+  letI domainRound := (domains.domain params.num_whir_rounds)
   letI whirStatement := StatementRound F num_vars degZ degX params.num_sumcheck_rounds lastRound
   letI sumcheckStatement := Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds
   OracleProver
@@ -55,7 +54,7 @@ noncomputable def proverFinal
     letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
       ⟨params.num_sumcheck_rounds params.num_whir_rounds,
         params.num_sumcheck_rounds_lt (round := lastRound)⟩
-    letI domainRound := (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+    letI domainRound := (domains.domain params.num_whir_rounds)
     letI whirStatement := StatementRound F num_vars degZ degX params.num_sumcheck_rounds lastRound
     letI sumcheckStatement := Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds
     {

@@ -44,7 +44,7 @@ structure ProverStateRound1
 where
   α : Fin num_sumcheck_rounds → F
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
-  g : (domain.subdomain num_sumcheck_rounds) → F
+  g : domain → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
   ω_hat : WeightPolynomial F num_vars degZ degX
   sumcheck_target : F
@@ -60,7 +60,7 @@ structure ProverStateRound2
 where
   α : Fin num_sumcheck_rounds → F
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
-  g : (domain.subdomain num_sumcheck_rounds) → F
+  g : domain → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
   sumcheck_target : F
   ω_hat : WeightPolynomial F num_vars degZ degX
@@ -77,7 +77,7 @@ structure ProverStateRound3
 where
   α : Fin num_sumcheck_rounds → F
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
-  g : (domain.subdomain num_sumcheck_rounds) → F
+  g : domain → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
   sumcheck_target : F
   ω_hat : WeightPolynomial F num_vars degZ degX
@@ -96,7 +96,7 @@ structure ProverStateRound4
 where
   α : Fin num_sumcheck_rounds → F
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
-  g : (domain.subdomain num_sumcheck_rounds) → F
+  g : domain → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
   γ : F
   sumcheck_target : F
@@ -185,6 +185,8 @@ noncomputable def foldProver
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
+  {log_order' : ℕ}
+  (domain' : Domain.SmoothCosetFftDomain log_order' F)
   (num_vars : ℕ)
   {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
   (num_sumcheck_rounds : Fin (num_vars + 1))
@@ -195,16 +197,16 @@ noncomputable def foldProver
     (OracleStatementPre domain)
     (WitnessPreSumcheck F num_vars)
     (Statement F (num_vars - num_sumcheck_rounds) degZ degX)
-    (OracleStatementPre (Domain.CosetFftDomain.subdomain domain num_sumcheck_rounds.1))
+    (OracleStatementPre domain')
     (WitnessPreSumcheck F (num_vars - num_sumcheck_rounds))
-    (foldPSpec domain num_sumcheck_rounds num_queries)
+    (foldPSpec domain domain' num_sumcheck_rounds num_queries)
 where
   PrvState (round : Fin 5) := match round with
     | 0 => ProverStateRound0 domain num_sumcheck_rounds num_vars degZ degX
-    | 1 => ProverStateRound1 domain num_sumcheck_rounds num_vars degZ degX
-    | 2 => ProverStateRound2 domain num_sumcheck_rounds num_vars degZ degX
-    | 3 => ProverStateRound3 domain num_sumcheck_rounds num_vars degZ degX
-    | 4 => ProverStateRound4 domain num_sumcheck_rounds num_vars degZ degX num_queries
+    | 1 => ProverStateRound1 domain' num_sumcheck_rounds num_vars degZ degX
+    | 2 => ProverStateRound2 domain' num_sumcheck_rounds num_vars degZ degX
+    | 3 => ProverStateRound3 domain' num_sumcheck_rounds num_vars degZ degX
+    | 4 => ProverStateRound4 domain' num_sumcheck_rounds num_vars degZ degX num_queries
 
   input ins :=
     let whir_statement := ins.1.1.1
@@ -231,7 +233,7 @@ where
             else MvPolynomial.X ⟨v.val - num_sumcheck_rounds, by grind⟩
           )
       let g_hat := ⟨g_hat_val, g_hat_degree domain num_sumcheck_rounds state⟩
-      let g : domain.subdomain num_sumcheck_rounds.1 → F := fun x =>
+      let g : domain' → F := fun x =>
         g_hat.val.eval (fun i ↦ (x : F) ^ (2 ^ i.1))
       let msg := g
       let newState := {

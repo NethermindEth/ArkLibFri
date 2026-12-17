@@ -22,17 +22,16 @@ open MvPolynomial in
 noncomputable def verifierFinal
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {OSpecIdx : Type}
-  {log_order : ℕ}
   {num_vars degZ degX : ℕ}
   (oSpec : OracleSpec OSpecIdx)
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars log_order) :
+  (params : FoldingParams num_vars)
+  (domains : Domains F params) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
     ⟨params.num_sumcheck_rounds params.num_whir_rounds,
       params.num_sumcheck_rounds_lt (round := lastRound)⟩
-  letI domainRound := (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+  letI domainRound := (domains.domain params.num_whir_rounds)
   letI whirStatement := StatementRound F num_vars degZ degX params.num_sumcheck_rounds lastRound
   letI sumcheckStatement := Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds
   OracleVerifier
@@ -57,7 +56,7 @@ noncomputable def verifierFinal
       (Sum.inr (Sum.inr ⟨⟨0, rfl⟩, ()⟩))
       (fun x => do return (.some x))
     let rs := challenges ⟨1, rfl⟩
-    let ω := subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds
+    let ω := domains.domain params.num_whir_rounds
     let gs : Vector F (params.num_queries params.num_whir_rounds) ←
       (Vector.finRange (params.num_queries params.num_whir_rounds)).mapM (fun ℓ =>
         foldAtPointRec
@@ -68,7 +67,7 @@ noncomputable def verifierFinal
           αs
           (Nat.lt_succ_iff.mp
             ((params.num_sumcheck_rounds_lt (round := Fin.last _)).trans_le
-              (Nat.succ_le_succ (params.numVarsRec_le _))))
+              (Nat.succ_le_succ (domains.numVarsRec_le _))))
           (rs ℓ))
     -- Decision phase - 3) a)
     guard (∀ ℓ : Fin (params.num_queries params.num_whir_rounds),

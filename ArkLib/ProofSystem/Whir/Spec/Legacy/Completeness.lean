@@ -72,24 +72,28 @@ theorem sumcheckReduction_perfectCompleteness
 theorem foldReduction_perfectCompleteness
     [Inhabited F] [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
+    {log_order' : ℕ}
+    (domain' : Domain.SmoothCosetFftDomain log_order' F)
     (k : Fin (num_vars + 1))
     (t : ℕ)
-    (h_domain : num_vars ≤ log_order) :
+    (h_domain : num_vars ≤ log_order)
+    (h_domain' : num_vars - k ≤ log_order') :
     (foldReduction
-      oSpec domain num_vars (degZ := degZ) (degX := degX) k t h_domain).perfectCompleteness
+      oSpec domain domain' num_vars (degZ := degZ) (degX := degX) k t h_domain).perfectCompleteness
       init impl (relationMid domain num_vars k)
-      (relationPre (domain.subdomain k) (num_vars - k)) := by
+      (relationPre domain' (num_vars - k)) := by
   sorry
 
 /-- Perfect completeness of the final step. -/
 theorem reductionFinal_perfectCompleteness
     [Inhabited F]
-    (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars log_order) :
-    (reductionFinal (degZ := degZ) (degX := degX) oSpec domain params).perfectCompleteness
+    (params : FoldingParams num_vars)
+    (domains : Domains F params) :
+    (reductionFinal
+      (degZ := degZ) (degX := degX) oSpec params domains).perfectCompleteness
       init impl
       (relationMid
-        (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+        (domains.domain params.num_whir_rounds)
         (numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds)
         ⟨params.num_sumcheck_rounds params.num_whir_rounds,
           params.num_sumcheck_rounds_lt (round := Fin.last _)⟩)
@@ -99,10 +103,11 @@ theorem reductionFinal_perfectCompleteness
 /-- Perfect completeness of WHIR. -/
 theorem reductionFinalFull_perfectCompleteness
     [Inhabited F] [NeZero degZ] [NeZero degX]
-    (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars log_order) :
-    (reductionFinalFull (degZ := degZ) (degX := degX) oSpec domain params).perfectCompleteness
-      init impl (relationPre domain num_vars) Set.univ := by
+    (params : FoldingParams num_vars)
+    (domains : Domains F params) :
+    (reductionFinalFull
+      (degZ := degZ) (degX := degX) oSpec params domains).perfectCompleteness
+      init impl (relationPre (domains.domain 0) num_vars) Set.univ := by
   sorry
 
 end Completeness

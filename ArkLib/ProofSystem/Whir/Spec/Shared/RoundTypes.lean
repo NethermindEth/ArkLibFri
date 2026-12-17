@@ -127,14 +127,6 @@ abbrev StatementRound
   (round : Fin num_rounds) : Type :=
   Statement F (numVarsRec num_vars num_sumcheck_rounds round.val) degZ degX
 
-abbrev OracleStatementRound
-  [DecidableEq F]
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  (num_sumcheck_rounds : ℕ → ℕ)
-  (round : Fin num_rounds)
-  (idx : OracleIdxPre) : Type :=
-  OracleStatementPre (subdomainRec domain num_sumcheck_rounds round.val) idx
-
 abbrev WitnessRound
   (F : Type) [Field F]
   (num_vars : ℕ)

@@ -4,22 +4,44 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Julian Sutherland
 -/
 
-import ArkLib.ProofSystem.Whir.Spec.Shared.FoldingParams
+import ArkLib.ProofSystem.Whir.Spec.Interaction.Protocol
+import ArkLib.ProofSystem.Whir.Spec.Legacy.Reduction
 
 /-!
-# WHIR: the domain bound of the folding parameters
+# WHIR: the evaluation domains
 
-`FoldingParams num_vars log_order` requires `num_vars ≤ log_order`. One variable on the
-one-point domain (`log_order = 0`), on which the fold of the honest constant-one word over
-`ZMod 2` is `0`, has no parameters.
+1. A family of domains requires `|Lᵢ| ≥ 2^(mᵢ)`. One variable on a one-point first domain, on
+   which the fold of the honest constant-one word over `ZMod 2` is `0`, has no family.
+2. The next word of a fold round may be on a domain other than the folded query domain: here the
+   queries are on `L^(2^2)`, of size `2^2`, and the next word is on a domain of size `2^3`.
+3. The domains `Lᵢ₊₁ = Lᵢ^(2^kᵢ)` are one family.
 -/
 
-open Whir.Spec
+open Whir.Spec Interactive.Choreo
 
-example : IsEmpty (FoldingParams 1 0) :=
-  ⟨fun params ↦ absurd params.num_vars_le (by decide)⟩
+variable {F : Type} [Field F] [DecidableEq F]
 
-example (num_vars log_order : ℕ) (params : FoldingParams num_vars log_order) (round : ℕ) :
-    numVarsRec num_vars params.num_sumcheck_rounds round ≤
-      subdomainRec_aux log_order params.num_sumcheck_rounds round :=
-  params.numVarsRec_le round
+example (params : FoldingParams 1) (domains : Domains F params) :
+    domains.log_order 0 ≠ 0 :=
+  fun h ↦ absurd (h ▸ domains.numVarsRec_le 0 : (1 : ℕ) ≤ 0) (by decide)
+
+noncomputable example {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
+    (domain : Domain.SmoothCosetFftDomain 4 F) (domain' : Domain.SmoothCosetFftDomain 3 F)
+    (t : ℕ) :
+    OracleScript
+      (SumcheckStatement F 3 degZ degX 2) (wordSlot F 4).bundle
+      (SumcheckStatement F 1 degZ degX 0) (wordSlot F 3).bundle
+      (foldProtocolSpec F 4 3 2 t)
+      (WitnessPreSumcheck F 3) (WitnessPreSumcheck F 1) :=
+  foldRound domain domain' 2 t (by decide)
+
+noncomputable example {num_vars log_order degZ degX : ℕ} [NeZero degZ] [NeZero degX]
+    (params : FoldingParams num_vars) (domain : Domain.SmoothCosetFftDomain log_order F)
+    (h : num_vars ≤ log_order) :=
+  whir (degZ := degZ) (degX := degX) params (Domains.ofSubdomains params domain h)
+
+noncomputable example {ι : Type} (oSpec : OracleSpec ι) [SampleableType F] [Inhabited F]
+    {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
+    (domain : Domain.SmoothCosetFftDomain 4 F) (domain' : Domain.SmoothCosetFftDomain 3 F)
+    (t : ℕ) :=
+  foldReduction (degZ := degZ) (degX := degX) oSpec domain domain' 3 2 t (by decide)

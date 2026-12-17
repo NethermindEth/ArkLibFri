@@ -112,22 +112,25 @@ theorem outOfDomain_challenge_spec
 theorem shift_challenge_spec
     [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
+    {log_order' : ℕ}
+    (domain' : Domain.SmoothCosetFftDomain log_order' F)
     (k : Fin (num_vars + 1))
     (t : ℕ)
     (δ δ' ℓ : ℝ≥0)
     (h_domain : num_vars ≤ log_order)
+    (h_domain' : num_vars - k ≤ log_order')
     (h_list : Code.IsListDecodable
-      (ReedSolomon.code (domain.subdomain k : Fin (2 ^ (log_order - k)) ↪ F) (2 ^ (num_vars - k)) :
-        Set (Fin (2 ^ (log_order - k)) → F)) δ' ℓ)
+      (ReedSolomon.code (domain' : Fin (2 ^ log_order') ↪ F) (2 ^ (num_vars - k)) :
+        Set (Fin (2 ^ log_order') → F)) δ' ℓ)
     (statement : Statement F num_vars degZ degX)
     (sumcheckStatement : Sumcheck.Spec.StatementRound F num_vars k)
     (oracleStatement : ∀ i, OracleStatementPre domain i)
-    (oracleStatement' : ∀ i, OracleStatementPre (domain.subdomain k) i)
+    (oracleStatement' : ∀ i, OracleStatementPre domain' i)
     (z0 y0 : F)
     (h_state : ((statement, sumcheckStatement), oracleStatement) ∉
       (relationMid domain num_vars k δ).language)
-    (h_ood : ¬ OodCollision (domain.subdomain k) (num_vars - k)
-      (OracleStatement.codewordWord (domain.subdomain k) (oracleStatement' .CodeWord)) δ' z0) :
+    (h_ood : ¬ OodCollision domain' (num_vars - k)
+      (OracleStatement.codewordWord domain' (oracleStatement' .CodeWord)) δ' z0) :
     Pr{let c ← $ᵗ ((Fin t → Fin (2 ^ (log_order - k))) × F)}[
       (foldOutputStatement domain k statement sumcheckStatement
           (ProximityGap.iteratedFoldWord domain
@@ -135,7 +138,7 @@ theorem shift_challenge_spec
             k sumcheckStatement.challenges)
           z0 y0 c.1 c.2,
         oracleStatement') ∈
-        (relationPre (domain.subdomain k) (num_vars - k) δ').language] ≤
+        (relationPre domain' (num_vars - k) δ').language] ≤
       (shiftError F t δ ℓ : ℝ≥0) := by
   sorry
 
@@ -174,15 +177,17 @@ omit [Fintype F] in
 theorem foldVerifier_spec
     [Inhabited F] [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
+    {log_order' : ℕ}
+    (domain' : Domain.SmoothCosetFftDomain log_order' F)
     (k : Fin (num_vars + 1))
     (t : ℕ)
     (h_domain : num_vars ≤ log_order)
     (statement : Statement F num_vars degZ degX)
     (sumcheckStatement : Sumcheck.Spec.StatementRound F num_vars k)
     (oracleStatement : ∀ i, OracleStatementPre domain i)
-    (transcript : FullTranscript (foldPSpec domain k t)) :
+    (transcript : FullTranscript (foldPSpec domain domain' k t)) :
     Pr{let out ← (OptionT.mk do
-      (simulateQ impl ((foldVerifier oSpec domain num_vars k t h_domain).toVerifier.run
+      (simulateQ impl ((foldVerifier oSpec domain domain' num_vars k t h_domain).toVerifier.run
         ((statement, sumcheckStatement), oracleStatement) transcript)).run' (← init))}[
       out ≠
         (foldOutputStatement domain k statement sumcheckStatement
@@ -195,15 +200,15 @@ theorem foldVerifier_spec
           (transcript.challenges foldPSpec.shiftQueriesAndCombinationRandomness).2,
         (fun i : OracleIdxPre ↦ match i with
           | .CodeWord => transcript.messages foldPSpec.foldedFunction :
-          ∀ i, OracleStatementPre (domain.subdomain k) i))] = 0 := by
+          ∀ i, OracleStatementPre domain' i))] = 0 := by
   sorry
 
 omit [Fintype F] in
 /-- `verifierFinal` accepts only if `finalChecks` holds, and outputs its input. -/
 theorem verifierFinal_spec
     [Inhabited F]
-    (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars log_order)
+    (params : FoldingParams num_vars)
+    (domains : Domains F params)
     (statement :
       StatementRound F num_vars degZ degX params.num_sumcheck_rounds
         (Fin.last params.num_whir_rounds))
@@ -214,7 +219,7 @@ theorem verifierFinal_spec
           params.num_sumcheck_rounds_lt (round := Fin.last _)⟩)
     (oracleStatement :
       ∀ i, OracleStatementPre
-        (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds) i)
+        (domains.domain params.num_whir_rounds) i)
     (transcript :
       FullTranscript
         (pSpecFinal F
@@ -222,19 +227,19 @@ theorem verifierFinal_spec
             params.num_sumcheck_rounds params.num_whir_rounds)
           (params.num_queries params.num_whir_rounds)
           (params.num_sumcheck_rounds params.num_whir_rounds)
-          (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds))) :
+          (domains.domain params.num_whir_rounds))) :
     Pr{let out ← (OptionT.mk do
-      (simulateQ impl ((verifierFinal oSpec domain params).toVerifier.run
+      (simulateQ impl ((verifierFinal oSpec params domains).toVerifier.run
         ((statement, sumcheckStatement), oracleStatement) transcript)).run' (← init))}[
       ¬ (finalChecks
-          (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+          (domains.domain params.num_whir_rounds)
           ⟨params.num_sumcheck_rounds params.num_whir_rounds,
             params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
           statement sumcheckStatement
           (ProximityGap.iteratedFoldWord
-            (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+            (domains.domain params.num_whir_rounds)
             (OracleStatement.codewordWord
-              (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+              (domains.domain params.num_whir_rounds)
               (oracleStatement .CodeWord))
             (params.num_sumcheck_rounds params.num_whir_rounds)
             sumcheckStatement.challenges)
@@ -276,28 +281,31 @@ theorem sumcheckReduction_rbrSoundness
 theorem foldReduction_rbrSoundness
     [Inhabited F] [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
+    {log_order' : ℕ}
+    (domain' : Domain.SmoothCosetFftDomain log_order' F)
     (k : Fin (num_vars + 1))
     (t : ℕ)
     (δ δ' ℓ : ℝ≥0)
     (h_domain : num_vars ≤ log_order)
+    (h_domain' : num_vars - k ≤ log_order')
     (h_list : Code.IsListDecodable
-      (ReedSolomon.code (domain.subdomain k : Fin (2 ^ (log_order - k)) ↪ F)
-        (2 ^ (num_vars - k)) : Set (Fin (2 ^ (log_order - k)) → F)) δ' ℓ) :
-    (foldReduction
-      oSpec domain num_vars (degZ := degZ) (degX := degX) k t h_domain).verifier.rbrSoundness
+      (ReedSolomon.code (domain' : Fin (2 ^ log_order') ↪ F)
+        (2 ^ (num_vars - k)) : Set (Fin (2 ^ log_order') → F)) δ' ℓ) :
+    (foldReduction (degZ := degZ) (degX := degX)
+      oSpec domain domain' num_vars k t h_domain).verifier.rbrSoundness
       init impl
       (relationMid domain num_vars k δ).language
-      (relationPre (domain.subdomain k) (num_vars - k) δ').language
+      (relationPre domain' (num_vars - k) δ').language
       (fun i ↦
         if i = foldPSpec.outOfDomainSample
         then outOfDomainError F (num_vars - k) ℓ
         else shiftError F t δ ℓ) := by
-  refine Verifier.rbrSoundness_of_badEvents (pSpec := foldPSpec domain k t)
+  refine Verifier.rbrSoundness_of_badEvents (pSpec := foldPSpec domain domain' k t)
     (relationMid (degZ := degZ) (degX := degX) domain num_vars k δ).language
     (fun i stmt tr ↦
       (∃ h : i.val.val = 1,
-        OodCollision (domain.subdomain k) (num_vars - k)
-          (OracleStatement.codewordWord (domain.subdomain k) (tr.read 0 (by simp)))
+        OodCollision domain' (num_vars - k)
+          (OracleStatement.codewordWord domain' (tr.read 0 (by simp)))
           δ' (tr.read 1 (by simp [h]))) ∨
       (∃ h : i.val.val = 3,
         (foldOutputStatement domain k stmt.1.1 stmt.1.2
@@ -308,12 +316,12 @@ theorem foldReduction_rbrSoundness
             (tr.read 3 (by simp [h])).1 (tr.read 3 (by simp [h])).2,
           (fun i : OracleIdxPre ↦ match i with
             | .CodeWord => tr.read 0 (by simp) :
-            ∀ i, OracleStatementPre (domain.subdomain k) i)) ∈
-          (relationPre (domain.subdomain k) (num_vars - k) δ').language))
+            ∀ i, OracleStatementPre domain' i)) ∈
+          (relationPre domain' (num_vars - k) δ').language))
     init impl _ _ ?_ _ ?_
   · rintro ⟨⟨statement, sumcheckStatement⟩, oracleStatement⟩ tr _ h_bad
     have h_spec :=
-      foldVerifier_spec init impl domain k t h_domain statement sumcheckStatement
+      foldVerifier_spec init impl domain domain' k t h_domain statement sumcheckStatement
         oracleStatement tr
     refine le_antisymm (le_trans (prEvent_mono _ _ _ ?_) h_spec.le) bot_le
     rintro out h_out rfl
@@ -322,16 +330,16 @@ theorem foldReduction_rbrSoundness
     interval_cases i
     · exact nomatch h_dir
     · refine le_trans (prEvent_mono _ _ _ ?_)
-        (outOfDomain_challenge_spec (domain.subdomain k) (num_vars - k) δ' ℓ
-          (Nat.sub_le_sub_right h_domain _) h_list
-          (OracleStatement.codewordWord (domain.subdomain k) (tr.read 0 (by simp))))
+        (outOfDomain_challenge_spec domain' (num_vars - k) δ' ℓ
+          h_domain' h_list
+          (OracleStatement.codewordWord domain' (tr.read 0 (by simp))))
       rintro c (⟨_, h_ood⟩ | ⟨h, _⟩)
       · simpa using h_ood
       · exact absurd h (by simp)
     · exact nomatch h_dir
     · refine le_trans (prEvent_mono _ _ _ ?_)
-        (shift_challenge_spec domain k t δ δ' ℓ h_domain h_list statement sumcheckStatement
-          oracleStatement
+        (shift_challenge_spec domain domain' k t δ δ' ℓ h_domain h_domain' h_list
+          statement sumcheckStatement oracleStatement
           (fun i : OracleIdxPre ↦ match i with
             | .CodeWord => tr.read 0 (by simp))
           (tr.read 1 (by simp)) (tr.read 2 (by simp)) h_stmt
@@ -344,27 +352,28 @@ omit [Fintype F] in
 /-- Round-by-round soundness of the final step (Theorem 5.2 item 5 of [ACFY24b]). -/
 theorem reductionFinal_rbrSoundness
     [Inhabited F]
-    (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars log_order)
+    (params : FoldingParams num_vars)
+    (domains : Domains F params)
     (δ : ℕ → ℝ≥0) :
-    (reductionFinal (degZ := degZ) (degX := degX) oSpec domain params).verifier.rbrSoundness
+    (reductionFinal
+      (degZ := degZ) (degX := degX) oSpec params domains).verifier.rbrSoundness
       init impl
-      (relationLastRound domain params δ).language
-      (relationFinal domain params).language
+      (relationLastRound params domains δ).language
+      (relationFinal params domains).language
       (fun _ ↦
         finalError (params.num_queries params.num_whir_rounds) (δ params.num_whir_rounds)) := by
   refine Verifier.rbrSoundness_of_badEvents
-    (relationLastRound (degZ := degZ) (degX := degX) domain params δ).language
+    (relationLastRound (degZ := degZ) (degX := degX) params domains δ).language
     (fun i stmt tr ↦ ∃ h : i.val.val = 1,
       finalChecks
-        (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+        (domains.domain params.num_whir_rounds)
         ⟨params.num_sumcheck_rounds params.num_whir_rounds,
           params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
         stmt.1.1 stmt.1.2
         (ProximityGap.iteratedFoldWord
-          (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+          (domains.domain params.num_whir_rounds)
           (OracleStatement.codewordWord
-            (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+            (domains.domain params.num_whir_rounds)
             (stmt.2 .CodeWord))
           (params.num_sumcheck_rounds params.num_whir_rounds)
           stmt.1.2.challenges)
@@ -373,7 +382,7 @@ theorem reductionFinal_rbrSoundness
     init impl _ _ ?_ _ ?_
   · rintro ⟨⟨statement, sumcheckStatement⟩, oracleStatement⟩ tr _ h_bad
     have h_spec :=
-      verifierFinal_spec init impl domain params statement sumcheckStatement
+      verifierFinal_spec init impl params domains statement sumcheckStatement
         oracleStatement tr
     refine le_antisymm (le_trans (prEvent_mono _ _ _ ?_) h_spec.le) bot_le
     intro out _ h_checks
@@ -383,12 +392,12 @@ theorem reductionFinal_rbrSoundness
     · exact nomatch h_dir
     · refine le_trans (prEvent_mono _ _ _ ?_)
         (final_challenge_spec
-          (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+          (domains.domain params.num_whir_rounds)
           ⟨params.num_sumcheck_rounds params.num_whir_rounds,
             params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
           (params.num_queries params.num_whir_rounds)
           (δ params.num_whir_rounds)
-          (params.numVarsRec_le _)
+          (domains.numVarsRec_le _)
           statement sumcheckStatement oracleStatement (tr.read 0 (by simp)) h_stmt)
       rintro c ⟨_, h_checks⟩
       simpa using h_checks
@@ -397,10 +406,13 @@ theorem reductionFinal_rbrSoundness
 theorem oracleReduction_rbrSoundness
     [Inhabited F] [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
+    {log_order' : ℕ}
+    (domain' : Domain.SmoothCosetFftDomain log_order' F)
     (k : Fin (num_vars + 1))
     (t : ℕ)
     (δ δ' ℓ ℓ' err : ℝ≥0)
     (h_domain : num_vars ≤ log_order)
+    (h_domain' : num_vars - k ≤ log_order')
     (h_list : ∀ j < k.val, Code.IsListDecodable
       (ReedSolomon.code (domain.subdomain j : Fin (2 ^ (log_order - j)) ↪ F)
         (2 ^ (num_vars - j)) : Set (Fin (2 ^ (log_order - j)) → F)) δ ℓ)
@@ -411,13 +423,13 @@ theorem oracleReduction_rbrSoundness
       (ReedSolomon.code (domain.subdomain (j + 1) : Fin (2 ^ (log_order - (j + 1))) ↪ F)
         (2 ^ (num_vars - (j + 1)))) : ℝ≥0))
     (h_list' : Code.IsListDecodable
-      (ReedSolomon.code (domain.subdomain k : Fin (2 ^ (log_order - k)) ↪ F)
-        (2 ^ (num_vars - k)) : Set (Fin (2 ^ (log_order - k)) → F)) δ' ℓ') :
-    (oracleReduction
-      oSpec domain num_vars (degZ := degZ) (degX := degX) k t h_domain).verifier.rbrSoundness
+      (ReedSolomon.code (domain' : Fin (2 ^ log_order') ↪ F)
+        (2 ^ (num_vars - k)) : Set (Fin (2 ^ log_order') → F)) δ' ℓ') :
+    (oracleReduction (degZ := degZ) (degX := degX)
+      oSpec domain domain' num_vars k t h_domain).verifier.rbrSoundness
       init impl
       (relationPre domain num_vars δ).language
-      (relationPre (domain.subdomain k) (num_vars - k) δ').language
+      (relationPre domain' (num_vars - k) δ').language
       (Sum.elim
         (fun _ ↦ sumcheckError F degZ degX ℓ err)
         (fun i ↦
@@ -429,13 +441,13 @@ theorem oracleReduction_rbrSoundness
 
 /-- The errors of WHIR iteration `i`. -/
 noncomputable def roundError
-    (domain : Domain.SmoothCosetFftDomain log_order F)
     (degZ degX : ℕ)
-    (params : FoldingParams num_vars log_order)
+    (params : FoldingParams num_vars)
+    (domains : Domains F params)
     (δ ℓ err : ℕ → ℝ≥0)
     (i : Fin params.num_whir_rounds) :
-    (pSpecDefeqViable domain num_vars degZ degX params.num_sumcheck_rounds
-      (params.num_queries i.1) i
+    (pSpecDefeqViable (domains.domain i) (domains.domain (i + 1)) num_vars degZ degX
+      params.num_sumcheck_rounds (params.num_queries i.1) i
       (params.num_sumcheck_rounds_lt (round := i.castSucc))).ChallengeIdx → ℝ≥0 :=
   Sum.elim
     (fun _ ↦ sumcheckError F degZ degX (ℓ i) (err i))
@@ -447,16 +459,16 @@ noncomputable def roundError
 
 /-- The errors of the WHIR protocol. -/
 noncomputable def fullError
-    (domain : Domain.SmoothCosetFftDomain log_order F)
     (degZ degX : ℕ)
-    (params : FoldingParams num_vars log_order)
+    (params : FoldingParams num_vars)
+    (domains : Domains F params)
     (δ ℓ err : ℕ → ℝ≥0) :
-    (pSpecFull domain degZ degX params).ChallengeIdx → ℝ≥0 :=
+    (pSpecFull degZ degX params domains).ChallengeIdx → ℝ≥0 :=
   Sum.elim
     (Sum.elim
       (fun c ↦
         letI ij := seqComposeChallengeIdxToSigma c
-        roundError domain degZ degX params δ ℓ err ij.1 ij.2)
+        roundError degZ degX params domains δ ℓ err ij.1 ij.2)
       (fun _ ↦
         sumcheckError F degZ degX (ℓ params.num_whir_rounds) (err params.num_whir_rounds)) ∘
       ChallengeIdx.sumEquiv.symm)
@@ -467,35 +479,36 @@ noncomputable def fullError
 /-- Round-by-round soundness of WHIR (Theorem 5.2 of [ACFY24b]). -/
 theorem reductionFinalFull_rbrSoundness
     [Inhabited F] [NeZero degZ] [NeZero degX]
-    (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars log_order)
+    (params : FoldingParams num_vars)
+    (domains : Domains F params)
     (δ ℓ err : ℕ → ℝ≥0)
     (h_list : ∀ i ≤ params.num_whir_rounds, ∀ j ≤ params.num_sumcheck_rounds i,
       Code.IsListDecodable
         (ReedSolomon.code
-          ((subdomainRec domain params.num_sumcheck_rounds i).subdomain j :
-            Fin (2 ^ (subdomainRec_aux log_order params.num_sumcheck_rounds i - j)) ↪ F)
+          ((domains.domain i).subdomain j :
+            Fin (2 ^ (domains.log_order i - j)) ↪ F)
           (2 ^ (numVarsRec num_vars params.num_sumcheck_rounds i - j)) :
-          Set (Fin (2 ^ (subdomainRec_aux log_order params.num_sumcheck_rounds i - j)) → F))
+          Set (Fin (2 ^ (domains.log_order i - j)) → F))
         (δ i) (ℓ i))
     (h_mca : ∀ i ≤ params.num_whir_rounds, ∀ j < params.num_sumcheck_rounds i,
       CoreDefinitions.mcaError (CoreDefinitions.univariatePowersGenerator F 1)
         (ReedSolomon.code
-          ((subdomainRec domain params.num_sumcheck_rounds i).subdomain (j + 1) :
-            Fin (2 ^ (subdomainRec_aux log_order params.num_sumcheck_rounds i - (j + 1))) ↪ F)
+          ((domains.domain i).subdomain (j + 1) :
+            Fin (2 ^ (domains.log_order i - (j + 1))) ↪ F)
           (2 ^ (numVarsRec num_vars params.num_sumcheck_rounds i - (j + 1))))
         (δ i) ≤ err i)
     (h_rate : ∀ i ≤ params.num_whir_rounds, ∀ j < params.num_sumcheck_rounds i,
       δ i < 1 - (LinearCode.rate
         (ReedSolomon.code
-          ((subdomainRec domain params.num_sumcheck_rounds i).subdomain (j + 1) :
-            Fin (2 ^ (subdomainRec_aux log_order params.num_sumcheck_rounds i - (j + 1))) ↪ F)
+          ((domains.domain i).subdomain (j + 1) :
+            Fin (2 ^ (domains.log_order i - (j + 1))) ↪ F)
           (2 ^ (numVarsRec num_vars params.num_sumcheck_rounds i - (j + 1)))) : ℝ≥0)) :
-    (reductionFinalFull (degZ := degZ) (degX := degX) oSpec domain params).verifier.rbrSoundness
+    (reductionFinalFull
+      (degZ := degZ) (degX := degX) oSpec params domains).verifier.rbrSoundness
       init impl
-      (relationRound domain params δ 0).language
-      (relationFinal domain params).language
-      (fullError domain degZ degX params δ ℓ err) := by
+      (relationRound params domains δ 0).language
+      (relationFinal params domains).language
+      (fullError degZ degX params domains δ ℓ err) := by
   sorry
 
 end RoundByRound

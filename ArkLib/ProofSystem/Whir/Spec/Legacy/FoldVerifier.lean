@@ -25,39 +25,42 @@ section Accessors
 variable {OSpecIdx : Type} {oSpec : OracleSpec OSpecIdx}
   {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ} {domain : Domain.SmoothCosetFftDomain log_order F}
+  {log_order' : ℕ} {domain' : Domain.SmoothCosetFftDomain log_order' F}
   {num_vars : ℕ} {num_sumcheck_rounds : Fin (num_vars + 1)} {num_queries : ℕ}
 
 abbrev Oracle
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
+  (domain' : Domain.SmoothCosetFftDomain log_order' F)
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (num_queries : ℕ) :=
   OracleComp (
     oSpec +
     ([OracleStatementPre domain]ₒ +
-    [(foldPSpec domain num_sumcheck_rounds num_queries).Message]ₒ)
+    [(foldPSpec domain domain' num_sumcheck_rounds num_queries).Message]ₒ)
   )
 
 namespace Oracle
 
 /-- `fᵢ₋₁(x)` -/
-def codeWord (x : domain) : Oracle oSpec domain num_sumcheck_rounds num_queries F :=
+def codeWord (x : domain) : Oracle oSpec domain domain' num_sumcheck_rounds num_queries F :=
   OracleComp.queryBind (Sum.inr (Sum.inl ⟨.CodeWord, x⟩)) pure
 
 /-- `yᵢ,₀` -/
-def outOfDomainAnswer : Oracle oSpec domain num_sumcheck_rounds num_queries F :=
+def outOfDomainAnswer : Oracle oSpec domain domain' num_sumcheck_rounds num_queries F :=
   OracleComp.queryBind (Sum.inr (Sum.inr ⟨foldPSpec.outOfDomainAnswer, ()⟩)) pure
 
 end Oracle
 
 namespace Challenges
 
-def shiftQueries (challenges : (foldPSpec domain num_sumcheck_rounds num_queries).Challenges) :
+def shiftQueries
+    (challenges : (foldPSpec domain domain' num_sumcheck_rounds num_queries).Challenges) :
     Fin num_queries → Fin (2 ^ (log_order - num_sumcheck_rounds)) :=
   (challenges foldPSpec.shiftQueriesAndCombinationRandomness).1
 
 def combinationRandomness
-    (challenges : (foldPSpec domain num_sumcheck_rounds num_queries).Challenges) : F :=
+    (challenges : (foldPSpec domain domain' num_sumcheck_rounds num_queries).Challenges) : F :=
   (challenges foldPSpec.shiftQueriesAndCombinationRandomness).2
 
 end Challenges
@@ -70,6 +73,8 @@ noncomputable def foldVerifier
   {F : Type} [Field F] [DecidableEq F] [SampleableType F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
+  {log_order' : ℕ}
+  (domain' : Domain.SmoothCosetFftDomain log_order' F)
   (num_vars : ℕ)
   {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
   (num_sumcheck_rounds : Fin (num_vars + 1))
@@ -80,9 +85,9 @@ noncomputable def foldVerifier
     (Statement F num_vars degZ degX × Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
     (OracleStatementPre domain)
     (Statement F (num_vars - num_sumcheck_rounds) degZ degX)
-    (OracleStatementPre (Domain.CosetFftDomain.subdomain domain num_sumcheck_rounds.1))
-    (foldPSpec domain num_sumcheck_rounds num_queries) :=
-    letI Pythia := Oracle oSpec domain num_sumcheck_rounds num_queries
+    (OracleStatementPre domain')
+    (foldPSpec domain domain' num_sumcheck_rounds num_queries) :=
+    letI Pythia := Oracle oSpec domain domain' num_sumcheck_rounds num_queries
     {
       verify statement challenges :=
       /-
