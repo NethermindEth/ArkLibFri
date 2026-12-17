@@ -113,17 +113,14 @@ noncomputable def foldWeight {F : Type} [Field F] {n k : ℕ}
       else X (Fin.mk (x.val - k + 1) (by omega))))
     ω
 
-/-- The weight polynomial produced by the WHIR prover,
-`ŵ(Z, α, X) + Z · ∑ᵢ γ^(i+1) · eq(zᵢ, X)`, has the same individual degree bounds as `ŵ`. -/
-theorem whirWeightPolynomial_mem_restrictDegree {F : Type} [Field F]
-    {n k q degZ degX : ℕ} [NeZero degZ] [NeZero degX]
+/-- `ŵ(Z, α, X)` has the same individual degree bounds as `ŵ`. -/
+theorem foldWeight_degreeOf_le {F : Type} [Field F]
+    {n k degZ degX : ℕ}
     {ω : MvPolynomial (Fin (n + 1)) F}
     (hω : degreeOf 0 ω ≤ degZ ∧ ∀ i : Fin n, degreeOf i.succ ω ≤ degX)
-    (α : Fin k → F) (zs : Fin (q + 1) → Fin (n - k) → F) (γ : F) :
-    letI p : MvPolynomial (Fin (n - k + 1)) F :=
-      foldWeight ω α +
-      X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) * rename Fin.succ (eqPolynomial (zs i))
-    degreeOf 0 p ≤ degZ ∧ ∀ i : Fin (n - k), degreeOf i.succ p ≤ degX := by
+    (α : Fin k → F) :
+    degreeOf 0 (foldWeight ω α) ≤ degZ ∧
+      ∀ i : Fin (n - k), degreeOf i.succ (foldWeight ω α) ≤ degX := by
   have hφ : ∀ (i : Fin (n + 1)) (v : Fin (n - k + 1)),
       degreeOf v ((Fin.cases (X 0) (fun (x : Fin n) => if h : x.val < k
           then C (α ⟨x.val, h⟩)
@@ -169,12 +166,28 @@ theorem whirWeightPolynomial_mem_restrictDegree {F : Type} [Field F]
     · obtain ⟨hi1, hi2⟩ := key i v hi
       obtain ⟨hj1, hj2⟩ := key j v hj
       ext; omega
+  exact ⟨by simpa using hA 0, fun i => by simpa [Fin.succ_ne_zero] using hA i.succ⟩
+
+/-- The weight polynomial produced by the WHIR prover, `ŵ + Z · ∑ᵢ γ^(i+1) · eq(zᵢ, X)`, has the
+same individual degree bounds as `ŵ`. -/
+theorem whirWeightPolynomial_mem_restrictDegree {F : Type} [Field F]
+    {n q degZ degX : ℕ} [NeZero degZ] [NeZero degX]
+    {ω : MvPolynomial (Fin (n + 1)) F}
+    (hω : degreeOf 0 ω ≤ degZ ∧ ∀ i : Fin n, degreeOf i.succ ω ≤ degX)
+    (zs : Fin (q + 1) → Fin n → F) (γ : F) :
+    letI p : MvPolynomial (Fin (n + 1)) F :=
+      ω + X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) * rename Fin.succ (eqPolynomial (zs i))
+    degreeOf 0 p ≤ degZ ∧ ∀ i : Fin n, degreeOf i.succ p ≤ degX := by
+  have hA : ∀ v, degreeOf v ω ≤ if v = 0 then degZ else degX := fun v ↦ by
+    refine Fin.cases ?_ (fun i ↦ ?_) v
+    · simpa using hω.1
+    · simpa [Fin.succ_ne_zero] using hω.2 i
   have hB : ∀ v, degreeOf v (X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) *
-        rename Fin.succ (eqPolynomial (zs i)) : MvPolynomial (Fin (n - k + 1)) F) ≤ 1 := by
+        rename Fin.succ (eqPolynomial (zs i)) : MvPolynomial (Fin (n + 1)) F) ≤ 1 := by
     classical
     intro v
     have heq : ∀ i, degreeOf v (rename Fin.succ (eqPolynomial (zs i)) :
-        MvPolynomial (Fin (n - k + 1)) F) ≤ if v = 0 then 0 else 1 := by
+        MvPolynomial (Fin (n + 1)) F) ≤ if v = 0 then 0 else 1 := by
       intro i
       refine Fin.cases ?_ (fun j => ?_) v
       · rw [ite_eq_left rfl, Nat.le_zero, degreeOf_def]
@@ -185,7 +198,7 @@ theorem whirWeightPolynomial_mem_restrictDegree {F : Type} [Field F]
         exact (mem_restrictDegree_iff_degreeOf_le _ _).mp
           (eqPolynomial_mem_restrictDegree (zs i)) j
     have hsum : degreeOf v (∑ i : Fin (q + 1), C γ ^ (i.val + 1) *
-        rename Fin.succ (eqPolynomial (zs i)) : MvPolynomial (Fin (n - k + 1)) F) ≤
+        rename Fin.succ (eqPolynomial (zs i)) : MvPolynomial (Fin (n + 1)) F) ≤
         if v = 0 then 0 else 1 := by
       refine (degreeOf_sum_le v _ _).trans (Finset.sup_le fun i _ => ?_)
       rw [← C_pow]
@@ -193,7 +206,7 @@ theorem whirWeightPolynomial_mem_restrictDegree {F : Type} [Field F]
     refine (degreeOf_mul_le v _ _).trans ?_
     rw [degreeOf_X]
     split_ifs at hsum ⊢ <;> omega
-  have h : ∀ v, degreeOf v (foldWeight ω α +
+  have h : ∀ v, degreeOf v (ω +
       X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) * rename Fin.succ (eqPolynomial (zs i))) ≤
       if v = 0 then degZ else degX := fun v =>
     (degreeOf_add_le v _ _).trans (max_le (hA v) ((hB v).trans (by split <;> exact NeZero.one_le)))

@@ -194,8 +194,8 @@ where
         -- Fold(f, α)(z) = ĝ(pow(z, m - k)), see
         -- `ProximityGap.iteratedFoldWord_eq_evalOnPoints_powAlgHom` (Claim 4.15 of [ACFY24])
         statement :=
-          nextStatement domain num_sumcheck_rounds state.ω_hat state.sumcheck_target state.α
-            state.z0 state.y challenge.1 challenge.2
+          nextStatement (domain.subdomain num_sumcheck_rounds) (state.ω_hat.fold state.α)
+            state.sumcheck_target state.z0 state.y challenge.1 challenge.2
             (fun j ↦ (LinearMvExtension.powAlgHom state.g_hat.val).eval
               (domain.subdomain num_sumcheck_rounds (challenge.1 j)))
       }

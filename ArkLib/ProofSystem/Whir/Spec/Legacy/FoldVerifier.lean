@@ -118,9 +118,9 @@ noncomputable def foldVerifier
         let γᵢ : F := Challenges.combinationRandomness challenges
         let yᵢ₀ : F ← (Oracle.outOfDomainAnswer : Pythia _)
         let z0 := challenges foldPSpec.outOfDomainSample
-        return nextStatement domain num_sumcheck_rounds whirStatement.weightPolynomial
-          sumcheckStatement.target sumcheckStatement.challenges z0 yᵢ₀ shiftPoints γᵢ
-          gMapShiftpoints.get
+        return nextStatement (domain.subdomain num_sumcheck_rounds)
+          (whirStatement.weightPolynomial.fold sumcheckStatement.challenges)
+          sumcheckStatement.target z0 yᵢ₀ shiftPoints γᵢ gMapShiftpoints.get
 
       outputOracle := Sum.inr {
         materializeOutput challenges oracles messages oracleIdx := match oracleIdx with

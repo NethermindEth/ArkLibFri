@@ -25,16 +25,16 @@ variable {F : Type} [Field F] [DecidableEq F]
   {num_vars degZ degX : ℕ}
 
 variable (F log_order degZ degX) in
-/-- The protocol spec of a WHIR iteration: `k` sumcheck rounds, then the fold round. -/
+/-- The protocol spec of a WHIR iteration: `k` sumcheck rounds, then the code switch. -/
 abbrev iterationProtocolSpec (log_order' k t : ℕ) : OracleProtocolSpec :=
   repeatProtocolSpec (fun _ ↦ sumcheckProtocolSpec F degZ degX) k
-    (foldProtocolSpec F log_order log_order' k t)
+    (codeSwitchProtocolSpec F (log_order - k) log_order' t)
 
 variable (F log_order degZ degX) in
 /-- The protocol spec of the last WHIR iteration: `k` sumcheck rounds, then the final round. -/
 abbrev lastIterationProtocolSpec (m k t : ℕ) : OracleProtocolSpec :=
   repeatProtocolSpec (fun _ ↦ sumcheckProtocolSpec F degZ degX) k
-    (finalProtocolSpec F log_order (m - k) k t)
+    (finalProtocolSpec F (log_order - k) (m - k) t)
 
 variable (degZ degX) in
 /-- The protocol spec of WHIR. -/
@@ -68,7 +68,8 @@ noncomputable def iteration
     input statement
     repeat j < k, statement (SumcheckStatement F num_vars degZ degX j)
       run sumcheckRound j
-    run foldRound domain domain' k t h_domain
+    run foldOracle domain k h_domain
+    run codeSwitch (domain.subdomain k) domain' t
 
 /-- The last WHIR iteration. -/
 noncomputable def lastIteration
@@ -80,12 +81,13 @@ noncomputable def lastIteration
       (SumcheckStatement F num_vars degZ degX 0) (wordSlot F log_order).bundle
       Unit OracleBundle.empty
       (lastIterationProtocolSpec F log_order degZ degX num_vars k t)
-      (WitnessPreSumcheck F num_vars) (WitnessPreSumcheck F num_vars) :=
+      (WitnessPreSumcheck F num_vars) (WitnessPreSumcheck F (num_vars - k)) :=
   protocol
     input statement
     repeat j < k, statement (SumcheckStatement F num_vars degZ degX j)
       run sumcheckRound j
-    run finalRound domain k t h_domain
+    run foldOracle domain k h_domain
+    run finalRound (domain.subdomain k) t
 
 /-- WHIR (Construction 5.1 of [ACFY24b]) on the domains `Lᵢ`. -/
 noncomputable def whir
@@ -98,7 +100,7 @@ noncomputable def whir
       (whirProtocolSpec degZ degX params domains)
       (WitnessPreSumcheck F num_vars)
       (WitnessPreSumcheck F
-        (numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds)) :=
+        (numVarsRec num_vars params.num_sumcheck_rounds (params.num_whir_rounds + 1))) :=
   protocol
     input statement
     repeat i < params.num_whir_rounds,

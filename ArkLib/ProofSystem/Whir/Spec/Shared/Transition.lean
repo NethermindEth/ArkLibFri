@@ -69,61 +69,63 @@ def IsHonest
   ReedSolomon.weightConstraint (fixPrefix _ k f_hat challenges).val
     (Utils.foldWeight statement.weightPolynomial.val challenges) target
 
-/-- The statement after a fold: `ŵ(Z, α, X) + Z · ∑ⱼ γ^(j+1) · eq(zⱼ, X)` with target
+omit [DecidableEq F] in
+/-- `ŵ(Z, α, X)`. -/
+noncomputable def WeightPolynomial.fold
+    {k : ℕ}
+    (weight : WeightPolynomial F num_vars degZ degX)
+    (challenges : Fin k → F) :
+    WeightPolynomial F (num_vars - k) degZ degX :=
+  ⟨Utils.foldWeight weight.val challenges, Utils.foldWeight_degreeOf_le weight.2 challenges⟩
+
+/-- The statement after a code switch: `ŵ + Z · ∑ⱼ γ^(j+1) · eq(zⱼ, X)` with target
 `σ + γ · y₀ + ∑ⱼ γ^(j+2) · valsⱼ`. -/
 noncomputable def nextStatement
     [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (k : Fin (num_vars + 1))
     {t : ℕ}
     (weight : WeightPolynomial F num_vars degZ degX)
     (target : F)
-    (challenges : Fin k → F)
     (z0 y0 : F)
-    (shiftPoints : Fin t → Fin (2 ^ (log_order - k)))
+    (shiftPoints : Fin t → Fin (2 ^ log_order))
     (γ : F)
     (vals : Fin t → F) :
-    Statement F (num_vars - k) degZ degX :=
-  let zs : Fin (t + 1) → F := Fin.cases z0 (domain.subdomain k ∘ shiftPoints)
+    Statement F num_vars degZ degX :=
+  let zs : Fin (t + 1) → F := Fin.cases z0 (domain ∘ shiftPoints)
   {
     target := target + γ * y0 + ∑ j : Fin t, γ ^ (j.1 + 2) * vals j
     weightPolynomial :=
       ⟨
-        Utils.foldWeight weight.val challenges +
+        weight.val +
         X 0 * ∑ i : Fin (t + 1), C γ ^ (i.val + 1) *
-          rename Fin.succ (eqPolynomial (powPoint (num_vars - k) (zs i))),
+          rename Fin.succ (eqPolynomial (powPoint num_vars (zs i))),
         Utils.whirWeightPolynomial_mem_restrictDegree weight.2
-          challenges (fun i ↦ powPoint (num_vars - k) (zs i)) γ
+          (fun i ↦ powPoint num_vars (zs i)) γ
       ⟩
   }
 
-/-- The final checks: `f̂(pow(zₗ)) = valsₗ` and `∑_b ŵ(f̂(b), α, b) = σ`. -/
+/-- The final checks: `f̂(pow(zₗ)) = valsₗ` and `∑_b ŵ(f̂(b), b) = σ`. -/
 def finalCheck
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (k : Fin (num_vars + 1))
     {t : ℕ}
-    (statement : Statement F num_vars degZ degX)
+    (weight : WeightPolynomial F num_vars degZ degX)
     (target : F)
-    (challenges : Fin k → F)
-    (f_hat : F⦃≤ 1⦄[X Fin (num_vars - k)])
-    (rs : Fin t → Fin (2 ^ (log_order - k)))
+    (f_hat : F⦃≤ 1⦄[X Fin num_vars])
+    (rs : Fin t → Fin (2 ^ log_order))
     (vals : Fin t → F) :
     Prop :=
-  (∀ ℓ, (powAlgHom f_hat.val).eval (domain.subdomain k (rs ℓ)) = vals ℓ) ∧
-  ReedSolomon.weightConstraint f_hat.val
-    (Utils.foldWeight statement.weightPolynomial.val challenges) target
+  (∀ ℓ, (powAlgHom f_hat.val).eval (domain (rs ℓ)) = vals ℓ) ∧
+  ReedSolomon.weightConstraint f_hat.val weight.val target
 
 noncomputable instance
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (k : Fin (num_vars + 1))
     {t : ℕ}
-    (statement : Statement F num_vars degZ degX)
+    (weight : WeightPolynomial F num_vars degZ degX)
     (target : F)
-    (challenges : Fin k → F)
-    (f_hat : F⦃≤ 1⦄[X Fin (num_vars - k)])
-    (rs : Fin t → Fin (2 ^ (log_order - k)))
+    (f_hat : F⦃≤ 1⦄[X Fin num_vars])
+    (rs : Fin t → Fin (2 ^ log_order))
     (vals : Fin t → F) :
-    Decidable (finalCheck domain k statement target challenges f_hat rs vals) := by
+    Decidable (finalCheck domain weight target f_hat rs vals) := by
   unfold finalCheck ReedSolomon.weightConstraint
   infer_instance
 

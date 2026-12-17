@@ -71,9 +71,7 @@ noncomputable def verifierFinal
               (Nat.succ_le_succ (domains.numVarsRec_le _))))
           (rs ℓ))
     -- Decision phase - 3) a) and 3) c)
-    guard (finalCheck ω
-      ⟨k, params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
-      s.1 s.2.target αs f_hat_M rs gs.get)
+    guard (finalCheck (ω.subdomain k) (s.1.weightPolynomial.fold αs) s.2.target f_hat_M rs gs.get)
     return s
   outputOracle := Sum.inl {
     embed := ⟨Sum.inl, Sum.inl_injective⟩

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Julian Sutherland
 -/
 
-import ArkLib.ProofSystem.Whir.Spec.Shared.Folding
+import ArkLib.ProofSystem.Whir.Spec.Interaction.Rounds
 import Mathlib.Algebra.Field.ZMod
 
 /-!
@@ -16,6 +16,7 @@ of `X ^ 3 + 2 * X + 5` on it.
 1. At `k = 1` the fold is the word of `5 + α₀ * (Y + 2)` on the squared coset.
 2. At `k = 2` and at `k = 3 = log |L|` the fold is the constant `5 + 2 * α₀ + α₁ * α₀`.
 3. The fold reads the `2 ^ k` points of one block: two, four and all eight points.
+4. A query to the virtual oracle `foldMap`, answered by reading the word, returns the fold.
 -/
 
 namespace Whir.Spec.FoldTest
@@ -59,5 +60,11 @@ example (j : Fin (2 ^ (3 - 2))) :
       (fun i ↦ modifyGet fun l ↦ (word i, l ++ [i])) ![3, 7] (by decide) j).run []).2 =
       foldIndices 2 (by decide) j := by
   rw [foldAtPointRec_reads, List.nil_append]
+
+/-- info: true -/
+#guard_msgs in
+#eval decide (∀ j : Fin (2 ^ (3 - 2)),
+  (Id.run (simulateQ ((wordSlot (ZMod 17) 3).bundle.answer word)
+    ((foldMap domain ![3, 7] (by decide)).impl j)) : ZMod 17) = 5 + 2 * 3 + 7 * 3)
 
 end Whir.Spec.FoldTest

@@ -33,6 +33,16 @@ def roundRelation
   { x | ∃ h : k ≤ num_vars,
     IsHonest domain ⟨k, Nat.lt_succ_of_le h⟩ x.1.1.1 x.1.1.1.target x.1.1.2 x.1.2 x.2.f_hat }
 
+omit [DecidableEq F] in
+/-- The word is the encoding of `f̂` and `∑_b ŵ(f̂(b), b) = σ`. -/
+def relation
+    (domain : Domain.SmoothCosetFftDomain log_order F) :
+    Set
+      ((Statement F num_vars degZ degX × (wordSlot F log_order).bundle.Data) ×
+        WitnessPreSumcheck F num_vars) :=
+  { x | x.1.2 = encode domain x.2.f_hat ∧
+    ReedSolomon.weightConstraint x.2.f_hat.val x.1.1.weightPolynomial.val x.1.1.target }
+
 section Honest
 
 omit [DecidableEq F] in
@@ -55,47 +65,59 @@ theorem honest_sumcheckRound
       roundRelation domain (j + 1) := by
   sorry
 
-/-- The honest fold keeps the relation (Claim 4.15 of [ACFY24b]). -/
-theorem honest_foldRound
+/-- The fold of the honest word is the encoding of `f̂(α, ·)` (Claim 4.15 of [ACFY24b]). -/
+theorem honest_foldOracle
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (k : Fin (num_vars + 1))
+    (h_domain : num_vars ≤ log_order)
+    (statement : Statement F num_vars degZ degX)
+    (α : Fin k → F)
+    (f : Fin (2 ^ log_order) → F)
+    (w : WitnessPreSumcheck F num_vars)
+    (h_rel : (((statement, α), f), w) ∈ roundRelation domain k) :
+    (((⟨statement.target, statement.weightPolynomial.fold α⟩ :
+          Statement F (num_vars - k) degZ degX),
+        ProximityGap.iteratedFoldWord domain f k α),
+      (⟨fixPrefix _ k w.f_hat α⟩ : WitnessPreSumcheck F (num_vars - k))) ∈
+      relation (domain.subdomain k) := by
+  sorry
+
+omit [DecidableEq F] in
+/-- The honest code switch keeps the relation. -/
+theorem honest_codeSwitch
     [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
     {log_order' : ℕ}
     (domain' : Domain.SmoothCosetFftDomain log_order' F)
-    (k : Fin (num_vars + 1))
     {t : ℕ}
     (h_domain : num_vars ≤ log_order)
-    (h_domain' : num_vars - k ≤ log_order')
+    (h_domain' : num_vars ≤ log_order')
     (statement : Statement F num_vars degZ degX)
-    (α : Fin k → F)
     (f : Fin (2 ^ log_order) → F)
     (w : WitnessPreSumcheck F num_vars)
-    (h_rel : (((statement, α), f), w) ∈ roundRelation domain k)
+    (h_rel : ((statement, f), w) ∈ relation domain)
     (z0 : F)
-    (c : (Fin t → Fin (2 ^ (log_order - k))) × F) :
-    (((nextStatement domain k statement.weightPolynomial statement.target α z0
-          ((LinearMvExtension.powAlgHom (fixPrefix _ k w.f_hat α).val).eval z0) c.1 c.2
-          (fun j ↦ ProximityGap.iteratedFoldWord domain f k α (c.1 j)),
+    (c : (Fin t → Fin (2 ^ log_order)) × F) :
+    (((nextStatement domain statement.weightPolynomial statement.target z0
+          ((LinearMvExtension.powAlgHom w.f_hat.val).eval z0) c.1 c.2 (fun j ↦ f (c.1 j)),
         (Fin.elim0 : Fin 0 → F)),
-      encode domain' (fixPrefix _ k w.f_hat α)),
-      (⟨fixPrefix _ k w.f_hat α⟩ : WitnessPreSumcheck F (num_vars - k))) ∈
+      encode domain' w.f_hat), w) ∈
       roundRelation domain' 0 := by
   sorry
 
-/-- The honest final polynomial passes the final checks (Claim 4.15 of [ACFY24b]). -/
+omit [DecidableEq F] in
+/-- The honest final polynomial passes the final checks. -/
 theorem honest_finalRound
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (k : Fin (num_vars + 1))
     {t : ℕ}
-    (h_domain : num_vars ≤ log_order)
     (statement : Statement F num_vars degZ degX)
-    (α : Fin k → F)
     (f : Fin (2 ^ log_order) → F)
     (w : WitnessPreSumcheck F num_vars)
-    (h_rel : (((statement, α), f), w) ∈ roundRelation domain k)
-    (rs : Fin t → Fin (2 ^ (log_order - k))) :
-    finalCheck domain k statement statement.target α (fixPrefix _ k w.f_hat α) rs
-      (fun ℓ ↦ ProximityGap.iteratedFoldWord domain f k α (rs ℓ)) := by
-  sorry
+    (h_rel : ((statement, f), w) ∈ relation domain)
+    (rs : Fin t → Fin (2 ^ log_order)) :
+    finalCheck domain statement.weightPolynomial statement.target w.f_hat rs
+      (fun ℓ ↦ f (rs ℓ)) :=
+  ⟨fun ℓ ↦ (congrFun h_rel.1 (rs ℓ)).symm, h_rel.2⟩
 
 end Honest
 
@@ -120,52 +142,70 @@ theorem sumcheckRound_perfectlyComplete
   exact ⟨by simpa using h_sum, h_next a⟩
 
 omit [DecidableEq F] in
-/-- Perfect completeness of the fold round. -/
-theorem foldRound_perfectlyComplete
+/-- Perfect completeness of `foldOracle`. -/
+theorem foldOracle_perfectlyComplete
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (k : Fin (num_vars + 1))
+    (h_domain : num_vars ≤ log_order) :
+    PerfectlyComplete (foldOracle (degZ := degZ) (degX := degX) domain k h_domain)
+      (roundRelation domain k) (relation (domain.subdomain k)) := by
+  classical
+  rintro ⟨⟨statement, α⟩, f⟩ w h_rel obs h_obs
+  simp only [Choreo.jointRun, foldOracle, withInputOracles, Choreo.jointRunAux_proverUpdate,
+    Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind, support_pure,
+    Set.mem_singleton_iff, VerifierComp.eval_monadPure] at h_obs
+  subst h_obs
+  refine ⟨rfl, ?_⟩
+  have h := honest_foldOracle domain k h_domain statement α f w h_rel
+  rwa [← foldAtPointRec_eq_iteratedFoldWord domain f α (by omega)] at h
+
+omit [DecidableEq F] in
+/-- Perfect completeness of the code switch. -/
+theorem codeSwitch_perfectlyComplete
     [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
     {log_order' : ℕ}
     (domain' : Domain.SmoothCosetFftDomain log_order' F)
-    (k : Fin (num_vars + 1))
     (t : ℕ)
     (h_domain : num_vars ≤ log_order)
-    (h_domain' : num_vars - k ≤ log_order') :
-    PerfectlyComplete (foldRound (degZ := degZ) (degX := degX) domain domain' k t h_domain)
-      (roundRelation domain k) (roundRelation domain' 0) := by
+    (h_domain' : num_vars ≤ log_order') :
+    PerfectlyComplete
+      (codeSwitch (num_vars := num_vars) (degZ := degZ) (degX := degX) domain domain' t)
+      (relation domain) (roundRelation domain' 0) := by
   classical
-  rintro ⟨⟨statement, α⟩, f⟩ w h_rel obs h_obs
-  simp only [Choreo.jointRun, foldRound, withInputOracles, Choreo.jointRunAux_send,
+  rintro ⟨statement, f⟩ w h_rel obs h_obs
+  simp only [Choreo.jointRun, codeSwitch, withInputOracles, Choreo.jointRunAux_send,
     Choreo.jointRunAux_sendOracle, Choreo.jointRunAux_challenge,
     Choreo.jointRunAux_proverUpdate, Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind,
     simulateQ_pure, support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff,
     exists_prop, Choreo.support_simulateQ_liftChalMessage,
     Choreo.support_simulateQ_liftChalChallenge, Choreo.support_simulateQ_liftChalOracle,
     Choreo.support_drawRootChal, Set.mem_univ, true_and, VerifierComp.eval_monadBind,
-    eval_readFold domain _ _, VerifierComp.eval_monadPure] at h_obs
+    VerifierComp.eval_monadPure] at h_obs
   obtain ⟨_, ⟨z0, _, ⟨_, ⟨c, rfl⟩, rfl⟩, rfl⟩, rfl⟩ := h_obs
-  exact ⟨rfl, honest_foldRound domain domain' k h_domain h_domain' statement α f w h_rel z0 c⟩
+  rw [VerifierComp.eval_ofFn_of_checks_eq_nil _ _ _ fun _ ↦ rfl]
+  exact ⟨rfl, honest_codeSwitch domain domain' h_domain h_domain' statement f w h_rel z0 c⟩
 
 /-- Perfect completeness of the final round. -/
 theorem finalRound_perfectlyComplete
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (k : Fin (num_vars + 1))
-    (t : ℕ)
-    (h_domain : num_vars ≤ log_order) :
-    PerfectlyComplete (finalRound (degZ := degZ) (degX := degX) domain k t h_domain)
-      (roundRelation domain k) Set.univ := by
-  rintro ⟨⟨statement, α⟩, f⟩ w h_rel obs h_obs
+    (t : ℕ) :
+    PerfectlyComplete
+      (finalRound (num_vars := num_vars) (degZ := degZ) (degX := degX) domain t)
+      (relation domain) Set.univ := by
+  rintro ⟨statement, f⟩ w h_rel obs h_obs
   simp only [Choreo.jointRun, finalRound, withInputOracles, Choreo.jointRunAux_send,
     Choreo.jointRunAux_challenge, Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind,
     simulateQ_pure, support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff,
     exists_prop, Choreo.support_simulateQ_liftChalMessage, Choreo.support_drawRootChal,
-    Set.mem_univ, true_and, VerifierComp.eval_monadBind,
-    eval_readFold domain _ _, VerifierComp.eval_check,
+    Set.mem_univ, true_and, VerifierComp.eval_monadBind, VerifierComp.eval_check,
     VerifierComp.eval_monadPure] at h_obs
   obtain ⟨_, ⟨rs, rfl⟩, rfl⟩ := h_obs
   refine ⟨?_, Set.mem_univ _⟩
+  rw [VerifierComp.eval_ofFn_of_checks_eq_nil _ _ _ fun _ ↦ rfl]
   simp only [List.append_nil, List.nil_append, List.all_cons, List.all_nil, Bool.and_true,
     Bool.true_and, decide_eq_true_eq, ite_eq_left_iff, reduceCtorEq, imp_false, Decidable.not_not]
-  exact honest_finalRound domain k h_domain statement α f w h_rel rs
+  exact honest_finalRound domain statement f w h_rel rs
 
 end Rounds
 
@@ -189,10 +229,12 @@ theorem iteration_perfectlyComplete
     (W := fun _ ↦ WitnessPreSumcheck F num_vars)
     (p := fun _ ↦ sumcheckProtocolSpec F degZ degX)
     k (body := fun j x ↦ sumcheckRound j x)
-    (tail := fun x ↦ foldRound domain domain' k t h_domain x)
+    (tail := fun x ↦ (foldOracle domain k h_domain x).bind fun y ↦
+      codeSwitch (domain.subdomain k) domain' t y)
     (roundRelation domain)
     (fun j ↦ sumcheckRound_perfectlyComplete domain j)
-    (foldRound_perfectlyComplete domain domain' k t h_domain h_domain')
+    ((foldOracle_perfectlyComplete domain k h_domain).bind
+      (codeSwitch_perfectlyComplete (domain.subdomain k) domain' t (by omega) h_domain'))
 
 /-- Perfect completeness of the last WHIR iteration. -/
 theorem lastIteration_perfectlyComplete
@@ -207,10 +249,13 @@ theorem lastIteration_perfectlyComplete
     (B := fun _ ↦ (wordSlot F log_order).bundle)
     (W := fun _ ↦ WitnessPreSumcheck F num_vars)
     (p := fun _ ↦ sumcheckProtocolSpec F degZ degX)
-    k (body := fun j x ↦ sumcheckRound j x) (tail := fun x ↦ finalRound domain k t h_domain x)
+    k (body := fun j x ↦ sumcheckRound j x)
+    (tail := fun x ↦ (foldOracle domain k h_domain x).bind fun y ↦
+      finalRound (domain.subdomain k) t y)
     (roundRelation domain)
     (fun j ↦ sumcheckRound_perfectlyComplete domain j)
-    (finalRound_perfectlyComplete domain k t h_domain)
+    ((foldOracle_perfectlyComplete domain k h_domain).bind
+      (finalRound_perfectlyComplete (domain.subdomain k) t))
 
 /-- Perfect completeness of WHIR. -/
 theorem whir_perfectlyComplete

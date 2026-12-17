@@ -42,9 +42,8 @@ noncomputable abbrev foldOutputStatement
     (shiftPoints : Fin t → Fin (2 ^ (log_order - k)))
     (γ : F) :
     Statement F (num_vars - k) degZ degX :=
-  nextStatement domain k statement.weightPolynomial sumcheckStatement.target
-    sumcheckStatement.challenges
-    z0 y0 shiftPoints γ (g ∘ shiftPoints)
+  nextStatement (domain.subdomain k) (statement.weightPolynomial.fold sumcheckStatement.challenges)
+    sumcheckStatement.target z0 y0 shiftPoints γ (g ∘ shiftPoints)
 
 /-- The checks of `verifierFinal`, with `g = Fold(f, α)`. -/
 abbrev finalChecks
@@ -57,8 +56,8 @@ abbrev finalChecks
     (f_hat : MvPolynomial.restrictDegree (Fin (num_vars - k)) F 1)
     (rs : Fin t → Fin (2 ^ (log_order - k))) :
     Prop :=
-  finalCheck domain k statement sumcheckStatement.target sumcheckStatement.challenges
-    f_hat rs (g ∘ rs)
+  finalCheck (domain.subdomain k) (statement.weightPolynomial.fold sumcheckStatement.challenges)
+    sumcheckStatement.target f_hat rs (g ∘ rs)
 
 end Definitions
 
