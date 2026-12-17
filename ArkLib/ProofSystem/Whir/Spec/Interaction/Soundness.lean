@@ -253,9 +253,8 @@ theorem sumcheckRound_rbrSoundness
     (oracleVerifier
       (sumcheckRound (degZ := degZ) (degX := degX) (log_order := log_order) j)).rbrSoundness
       (roundLanguage domain δ j) (roundLanguage domain δ (j + 1))
-      ⟨uniformDraw (sumcheckProtocolSpec F degZ degX)⟩
       (fun _ ↦ (sumcheckError F degZ degX ℓ err : ℝ≥0)) := by
-  refine oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _
+  refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _
     (fun x ↦ .message fun h ↦ .oracleChallenge
       (fun a ↦ h.val.eval 0 + h.val.eval 1 = x.1.1.target ∧
         (({ x.1.1 with target := h.val.eval a }, Fin.snoc x.1.2 a), x.2) ∈
@@ -280,8 +279,8 @@ theorem foldOracle_rbrSoundness
     (h_domain : num_vars ≤ log_order) :
     (oracleVerifier (foldOracle (degZ := degZ) (degX := degX) domain k h_domain)).rbrSoundness
       (roundLanguage domain δ k) (language (domain.subdomain k) δ)
-      ⟨uniformDraw OracleProtocolSpec.done⟩ (fun _ ↦ 0) := by
-  refine oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _ (fun _ ↦ .done)
+      (fun _ ↦ 0) := by
+  refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ ↦ .done)
     (fun _ _ ↦ trivial) fun x h_x tr _ h_out ↦ h_x ?_
   obtain ⟨⟨statement, α⟩, f⟩ := x
   obtain ⟨⟩ := tr
@@ -305,9 +304,8 @@ theorem codeSwitch_rbrSoundness
       (codeSwitch (num_vars := num_vars) (degZ := degZ) (degX := degX) domain domain'
         t)).rbrSoundness
       (language domain δ) (roundLanguage domain' δ' 0)
-      ⟨uniformDraw (codeSwitchProtocolSpec F log_order log_order' t)⟩
       (codeSwitchError log_order log_order' t num_vars δ ℓ) := by
-  refine oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _
+  refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _
     (fun x ↦ .oracle fun g ↦ .oracleChallenge
       (fun z0 ↦ OodCollision domain' num_vars g δ' z0)
       fun z0 ↦ .message fun y0 ↦ .oracleChallenge
@@ -339,9 +337,8 @@ theorem finalRound_rbrSoundness
     (oracleVerifier
       (finalRound (num_vars := num_vars) (degZ := degZ) (degX := degX) domain t)).rbrSoundness
       (language domain δ) Set.univ
-      ⟨uniformDraw (finalProtocolSpec F log_order num_vars t)⟩
       (fun _ ↦ (finalError t δ : ℝ≥0)) := by
-  refine oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _
+  refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _
     (fun x ↦ .message fun f_hat ↦ .oracleChallenge
       (fun rs ↦ finalCheck domain x.1.weightPolynomial x.1.target f_hat rs
         (fun ℓ ↦ x.2 (rs ℓ)))
@@ -420,9 +417,8 @@ theorem iteration_rbrSoundness
     (oracleVerifier
       (iteration (degZ := degZ) (degX := degX) domain domain' k t h_domain)).rbrSoundness
       (roundLanguage domain δ 0) (roundLanguage domain' δ' 0)
-      ⟨uniformDraw (iterationProtocolSpec F log_order degZ degX log_order' k t)⟩
       (iterationError F degZ degX log_order log_order' k t (num_vars - k) δ ℓ err ℓ') :=
-  rbrSoundness_repeatUp_uniform
+  rbrSoundness_repeatUp
     (T := fun j ↦ SumcheckStatement F num_vars degZ degX j)
     (B := fun _ ↦ (wordSlot F log_order).bundle)
     (W := fun _ ↦ WitnessPreSumcheck F num_vars)
@@ -434,7 +430,7 @@ theorem iteration_rbrSoundness
     (εTail := codeSwitchError (log_order - k) log_order' t (num_vars - k) δ ℓ')
     (fun j ↦ sumcheckRound_rbrSoundness domain j δ ℓ err h_domain (h_list j) (h_mca j)
       (h_rate j))
-    (rbrSoundness_bind _ _ (foldOracle_rbrSoundness domain k δ h_domain)
+    (rbrSoundnessUsing_bind _ _ (foldOracle_rbrSoundness domain k δ h_domain)
       (codeSwitch_rbrSoundness (domain.subdomain k) domain' t δ δ' ℓ' (by omega) h_domain'
         h_list'))
 
@@ -456,9 +452,8 @@ theorem lastIteration_rbrSoundness
         (2 ^ (num_vars - (j + 1)))) : ℝ≥0)) :
     (oracleVerifier (lastIteration (degZ := degZ) (degX := degX) domain k t h_domain)).rbrSoundness
       (roundLanguage domain δ 0) Set.univ
-      ⟨uniformDraw (lastIterationProtocolSpec F log_order degZ degX num_vars k t)⟩
       (lastIterationError F degZ degX log_order num_vars k t δ ℓ err) :=
-  rbrSoundness_repeatUp_uniform
+  rbrSoundness_repeatUp
     (T := fun j ↦ SumcheckStatement F num_vars degZ degX j)
     (B := fun _ ↦ (wordSlot F log_order).bundle)
     (W := fun _ ↦ WitnessPreSumcheck F num_vars)
@@ -469,7 +464,7 @@ theorem lastIteration_rbrSoundness
     (εTail := fun _ ↦ (finalError t δ : ℝ≥0))
     (fun j ↦ sumcheckRound_rbrSoundness domain j δ ℓ err h_domain (h_list j) (h_mca j)
       (h_rate j))
-    (rbrSoundness_bind _ _ (foldOracle_rbrSoundness domain k δ h_domain)
+    (rbrSoundnessUsing_bind _ _ (foldOracle_rbrSoundness domain k δ h_domain)
       (finalRound_rbrSoundness (domain.subdomain k) t δ (by omega)))
 
 /-- Round-by-round soundness of WHIR (Theorem 5.2 of [ACFY24b]). -/
@@ -507,9 +502,8 @@ theorem whir_rbrSoundness
         (δ (i + 1)) (ℓ (i + 1))) :
     (oracleVerifier (whir (degZ := degZ) (degX := degX) params domains)).rbrSoundness
       (roundLanguage (domains.domain 0) (δ 0) 0) Set.univ
-      ⟨uniformDraw (whirProtocolSpec degZ degX params domains)⟩
       (whirError degZ degX params domains δ ℓ err) :=
-  rbrSoundness_repeatUp_uniform
+  rbrSoundness_repeatUp
     (T := fun i ↦
       SumcheckStatement F (numVarsRec num_vars params.num_sumcheck_rounds i) degZ degX 0)
     (B := fun i ↦ (wordSlot F (domains.log_order i)).bundle)
