@@ -21,17 +21,17 @@ linter.style.header = false
 name = "VCVioFoxglove"
 git = "https://github.com/Verified-zkEVM/VCVio"
 subDir = "VCVioFoxglove"
-rev = "faa01e2019bbec1cbe3c6cf1b2702b1478d4caf8"
+rev = "49588120caa87154e3e65535ba6e6bc9b90daf06"
 
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "faa01e2019bbec1cbe3c6cf1b2702b1478d4caf8"
+rev = "49588120caa87154e3e65535ba6e6bc9b90daf06"
 
 [[require]]
 name = "CompPoly"
 git = "https://github.com/Verified-zkEVM/CompPoly"
-rev = "ab99722d732540d50314d07589c202266ed0b845"
+rev = "ce319e874e03600a4764e3de1d62bc8a42fa4460"
 
 [[lean_lib]]
 name = "ArkLibLintPlugin"
