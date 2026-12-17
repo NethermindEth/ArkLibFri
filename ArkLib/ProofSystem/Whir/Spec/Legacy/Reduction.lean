@@ -25,7 +25,7 @@ noncomputable def reductionRound
   {num_vars degZ degX : ℕ} [NeZero degZ] [NeZero degX]
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars)
+  (params : FoldingParams num_vars log_order)
   (round : Fin params.num_whir_rounds) :
   OracleReduction
     (oSpec    := oSpec)
@@ -44,6 +44,7 @@ noncomputable def reductionRound
     (numVarsRec num_vars params.num_sumcheck_rounds round)
     ⟨params.num_sumcheck_rounds round, params.num_sumcheck_rounds_lt (round := round.castSucc)⟩
     (params.num_queries round.1)
+    (params.numVarsRec_le round)
 
 
 noncomputable def lastRound
@@ -53,7 +54,7 @@ noncomputable def lastRound
   {num_vars degZ degX : ℕ}
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars) :
+  (params : FoldingParams num_vars log_order) :
   letI round := params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds round
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
@@ -91,7 +92,7 @@ noncomputable def reduction
   {log_order : ℕ}
   {num_vars degZ degX : ℕ} [NeZero degZ] [NeZero degX]
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars) :=
+  (params : FoldingParams num_vars log_order) :=
   OracleReduction.seqCompose
     (Stmt  := StatementRound F num_vars degZ degX params.num_sumcheck_rounds)
     (OStmt := OracleStatementRound domain params.num_sumcheck_rounds)
@@ -104,7 +105,7 @@ noncomputable def reductionWithLastRound
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {log_order num_vars degZ degX : ℕ} [NeZero degZ] [NeZero degX]
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars) :=
+  (params : FoldingParams num_vars log_order) :=
   OracleReduction.append
     (reduction (degZ := degZ) (degX := degX) oSpec domain params)
     (lastRound (degZ := degZ) (degX := degX) oSpec domain params)
@@ -116,7 +117,7 @@ noncomputable def reductionFinal
   {num_vars degZ degX : ℕ}
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars) :
+  (params : FoldingParams num_vars log_order) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
@@ -156,7 +157,7 @@ abbrev pSpecFull
     {num_vars : ℕ}
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (degZ degX : ℕ)
-    (params : FoldingParams num_vars) :=
+    (params : FoldingParams num_vars log_order) :=
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
     ⟨params.num_sumcheck_rounds params.num_whir_rounds,
@@ -180,7 +181,7 @@ instance
     {num_vars : ℕ}
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (degZ degX : ℕ)
-    (params : FoldingParams num_vars) :
+    (params : FoldingParams num_vars log_order) :
     ∀ i, OracleInterface ((pSpecFull domain degZ degX params).Message i) :=
   instOracleInterfaceMessageAppend
 
@@ -190,7 +191,7 @@ instance
     {num_vars : ℕ}
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (degZ degX : ℕ)
-    (params : FoldingParams num_vars) :
+    (params : FoldingParams num_vars log_order) :
     ∀ i, SampleableType ((pSpecFull domain degZ degX params).Challenge i) :=
   instSampleableTypeChallengeAppend
 
@@ -201,7 +202,7 @@ noncomputable def reductionFinalFull
   {num_vars degZ degX : ℕ} [NeZero degZ] [NeZero degX]
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars) :
+  (params : FoldingParams num_vars log_order) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=

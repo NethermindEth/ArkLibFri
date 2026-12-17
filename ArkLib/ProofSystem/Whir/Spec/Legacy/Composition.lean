@@ -43,7 +43,8 @@ noncomputable def foldReduction
   (num_vars : ℕ)
   {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
   (num_sumcheck_rounds : Fin (num_vars + 1))
-  (num_queries : ℕ) :
+  (num_queries : ℕ)
+  (h_domain : num_vars ≤ log_order) :
   OracleReduction
     oSpec
     (StmtIn := (Statement F num_vars degZ degX) ×
@@ -58,7 +59,7 @@ noncomputable def foldReduction
 where
   prover := foldProver oSpec domain num_vars num_sumcheck_rounds num_queries
   verifier :=
-    foldVerifier oSpec domain num_vars num_sumcheck_rounds num_queries
+    foldVerifier oSpec domain num_vars num_sumcheck_rounds num_queries h_domain
 
 noncomputable def oracleReduction
   {ι : Type} (oSpec : OracleSpec ι)
@@ -68,7 +69,8 @@ noncomputable def oracleReduction
   (num_vars : ℕ)
   {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
   (num_sumcheck_rounds : Fin (num_vars + 1))
-  (num_queries : ℕ) :
+  (num_queries : ℕ)
+  (h_domain : num_vars ≤ log_order) :
   OracleReduction
     oSpec
     (StmtIn := Statement F num_vars degZ degX)
@@ -83,7 +85,7 @@ noncomputable def oracleReduction
     ) :=
   OracleReduction.append
   (sumcheckReduction oSpec domain num_vars num_sumcheck_rounds)
-  (foldReduction oSpec domain num_vars num_sumcheck_rounds num_queries)
+  (foldReduction oSpec domain num_vars num_sumcheck_rounds num_queries h_domain)
 
 end Spec
 

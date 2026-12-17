@@ -25,7 +25,7 @@ noncomputable def proverFinal
   {num_vars degZ degX : ℕ}
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars) :
+  (params : FoldingParams num_vars log_order) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=

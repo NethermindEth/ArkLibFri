@@ -123,7 +123,7 @@ theorem foldRound_perfectlyComplete
     (k : Fin (num_vars + 1))
     (t : ℕ)
     (h_domain : num_vars ≤ log_order) :
-    PerfectlyComplete (foldRound (degZ := degZ) (degX := degX) domain k t)
+    PerfectlyComplete (foldRound (degZ := degZ) (degX := degX) domain k t h_domain)
       (roundRelation domain k) (roundRelation (domain.subdomain k) 0) := by
   classical
   rintro ⟨⟨statement, α⟩, f⟩ w h_rel obs h_obs
@@ -134,7 +134,7 @@ theorem foldRound_perfectlyComplete
     exists_prop, Choreo.support_simulateQ_liftChalMessage,
     Choreo.support_simulateQ_liftChalChallenge, Choreo.support_simulateQ_liftChalOracle,
     Choreo.support_drawRootChal, Set.mem_univ, true_and, VerifierComp.eval_monadBind,
-    eval_readFold domain _ (by omega : k.val ≤ log_order), VerifierComp.eval_monadPure] at h_obs
+    eval_readFold domain _ _, VerifierComp.eval_monadPure] at h_obs
   obtain ⟨_, ⟨z0, _, ⟨_, ⟨c, rfl⟩, rfl⟩, rfl⟩, rfl⟩ := h_obs
   exact ⟨rfl, honest_foldRound domain k h_domain statement α f w h_rel z0 c⟩
 
@@ -144,7 +144,7 @@ theorem finalRound_perfectlyComplete
     (k : Fin (num_vars + 1))
     (t : ℕ)
     (h_domain : num_vars ≤ log_order) :
-    PerfectlyComplete (finalRound (degZ := degZ) (degX := degX) domain k t)
+    PerfectlyComplete (finalRound (degZ := degZ) (degX := degX) domain k t h_domain)
       (roundRelation domain k) Set.univ := by
   rintro ⟨⟨statement, α⟩, f⟩ w h_rel obs h_obs
   simp only [Choreo.jointRun, finalRound, withInputOracles, Choreo.jointRunAux_send,
@@ -152,7 +152,7 @@ theorem finalRound_perfectlyComplete
     simulateQ_pure, support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff,
     exists_prop, Choreo.support_simulateQ_liftChalMessage, Choreo.support_drawRootChal,
     Set.mem_univ, true_and, VerifierComp.eval_monadBind,
-    eval_readFold domain _ (by omega : k.val ≤ log_order), VerifierComp.eval_check,
+    eval_readFold domain _ _, VerifierComp.eval_check,
     VerifierComp.eval_monadPure] at h_obs
   obtain ⟨_, ⟨rs, rfl⟩, rfl⟩ := h_obs
   refine ⟨?_, Set.mem_univ _⟩
@@ -171,14 +171,14 @@ theorem iteration_perfectlyComplete
     (k : Fin (num_vars + 1))
     (t : ℕ)
     (h_domain : num_vars ≤ log_order) :
-    PerfectlyComplete (iteration (degZ := degZ) (degX := degX) domain k t)
+    PerfectlyComplete (iteration (degZ := degZ) (degX := degX) domain k t h_domain)
       (roundRelation domain 0) (roundRelation (domain.subdomain k) 0) :=
   PerfectlyComplete.repeatUp (m := .oracle)
     (T := fun j ↦ SumcheckStatement F num_vars degZ degX j)
     (B := fun _ ↦ (wordSlot F log_order).bundle)
     (W := fun _ ↦ WitnessPreSumcheck F num_vars)
     (p := fun _ ↦ sumcheckProtocolSpec F degZ degX)
-    k (body := fun j x ↦ sumcheckRound j x) (tail := fun x ↦ foldRound domain k t x)
+    k (body := fun j x ↦ sumcheckRound j x) (tail := fun x ↦ foldRound domain k t h_domain x)
     (roundRelation domain)
     (fun j ↦ sumcheckRound_perfectlyComplete domain j)
     (foldRound_perfectlyComplete domain k t h_domain)
@@ -189,14 +189,14 @@ theorem lastIteration_perfectlyComplete
     (k : Fin (num_vars + 1))
     (t : ℕ)
     (h_domain : num_vars ≤ log_order) :
-    PerfectlyComplete (lastIteration (degZ := degZ) (degX := degX) domain k t)
+    PerfectlyComplete (lastIteration (degZ := degZ) (degX := degX) domain k t h_domain)
       (roundRelation domain 0) Set.univ :=
   PerfectlyComplete.repeatUp (m := .oracle)
     (T := fun j ↦ SumcheckStatement F num_vars degZ degX j)
     (B := fun _ ↦ (wordSlot F log_order).bundle)
     (W := fun _ ↦ WitnessPreSumcheck F num_vars)
     (p := fun _ ↦ sumcheckProtocolSpec F degZ degX)
-    k (body := fun j x ↦ sumcheckRound j x) (tail := fun x ↦ finalRound domain k t x)
+    k (body := fun j x ↦ sumcheckRound j x) (tail := fun x ↦ finalRound domain k t h_domain x)
     (roundRelation domain)
     (fun j ↦ sumcheckRound_perfectlyComplete domain j)
     (finalRound_perfectlyComplete domain k t h_domain)
@@ -205,15 +205,9 @@ theorem lastIteration_perfectlyComplete
 theorem whir_perfectlyComplete
     [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars)
-    (h_domain : num_vars ≤ log_order) :
+    (params : FoldingParams num_vars log_order) :
     PerfectlyComplete (whir (degZ := degZ) (degX := degX) domain params)
       (roundRelation domain 0) Set.univ := by
-  have h_round (i : ℕ) :
-      numVarsRec num_vars params.num_sumcheck_rounds i ≤
-        subdomainRec_aux log_order params.num_sumcheck_rounds i := by
-    rw [numVarsRec_eq, subdomainRec_aux_eq]
-    exact Nat.sub_le_sub_right h_domain _
   exact PerfectlyComplete.repeatUp (m := .oracle)
     (T := fun i ↦
       SumcheckStatement F (numVarsRec num_vars params.num_sumcheck_rounds i) degZ degX 0)
@@ -226,27 +220,26 @@ theorem whir_perfectlyComplete
     (body := fun i x ↦
       iteration (subdomainRec domain params.num_sumcheck_rounds i)
         ⟨params.num_sumcheck_rounds i, params.num_sumcheck_rounds_lt (round := i.castSucc)⟩
-        (params.num_queries i) x)
+        (params.num_queries i) (params.numVarsRec_le i) x)
     (tail := fun x ↦
       lastIteration (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
         ⟨params.num_sumcheck_rounds params.num_whir_rounds,
           params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
-        (params.num_queries params.num_whir_rounds) x)
+        (params.num_queries params.num_whir_rounds) (params.numVarsRec_le _) x)
     (fun i ↦ roundRelation (subdomainRec domain params.num_sumcheck_rounds i) 0)
-    (fun i ↦ iteration_perfectlyComplete _ _ _ (h_round i))
-    (lastIteration_perfectlyComplete _ _ _ (h_round _))
+    (fun i ↦ iteration_perfectlyComplete _ _ _ (params.numVarsRec_le i))
+    (lastIteration_perfectlyComplete _ _ _ (params.numVarsRec_le _))
 
 /-- Completeness of WHIR with error `0`, for every challenge oracle. -/
 theorem whir_completeness
     [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars)
-    (h_domain : num_vars ≤ log_order)
+    (params : FoldingParams num_vars log_order)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (whirProtocolSpec F log_order degZ degX params))) :
     (Choreo.oracleReduction (whir (degZ := degZ) (degX := degX) domain params)).completeness
       oracle (roundRelation domain 0) Set.univ 0 :=
-  (whir_perfectlyComplete domain params h_domain).completeness oracle
+  (whir_perfectlyComplete domain params).completeness oracle
 
 end Protocol
 

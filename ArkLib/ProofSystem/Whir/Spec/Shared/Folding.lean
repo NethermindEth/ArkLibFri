@@ -24,13 +24,14 @@ variable {F : Type} [Field F]
 
 def foldAtPoint
     (domain : Domain.SmoothCosetFftDomain log_order F)
+  (h : log_order ≠ 0)
   (f : Fin (2 ^ log_order) → m F)
   (α : F)
   (j : Fin (2 ^ (log_order - 1))) :
   m F := do
   let i     : Fin (2 ^ log_order) := j.castLE (Nat.pow_le_pow_right (by norm_num) (Nat.sub_le _ _))
   let half  : Fin (2 ^ log_order) :=
-    ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
+    ⟨2 ^ (log_order - 1), Nat.pow_lt_pow_right (by norm_num) (by omega)⟩
   let x     : F := domain i
   let fx    : F ← f i
   let fmx : F ← f (i + half)
@@ -43,13 +44,12 @@ lemma apply_add_half_eq_neg
     (domain : Domain.SmoothCosetFftDomain log_order F)
   (h : log_order ≠ 0)
   (i : Fin (2 ^ log_order)) :
-  domain (i + ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩) =
+  domain (i + ⟨2 ^ (log_order - 1), Nat.pow_lt_pow_right (by norm_num) (by omega)⟩) =
     -domain i := by
   open Domain in
   set half : Fin (2 ^ log_order) :=
-    ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
-  have h_val : half.val = 2 ^ (log_order - 1) :=
-    Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by norm_num) (by omega))
+    ⟨2 ^ (log_order - 1), Nat.pow_lt_pow_right (by norm_num) (by omega)⟩
+  have h_val : half.val = 2 ^ (log_order - 1) := rfl
   have h_add : half + half = 0 := by
     ext
     simp only [Fin.val_add, h_val]
@@ -75,7 +75,7 @@ lemma foldAtPoint_eq_foldWord [DecidableEq F]
     (h : log_order ≠ 0)
     (f : Fin (2 ^ log_order) → F)
     (α : F) :
-    foldAtPoint (m := Id) domain f α = ProximityGap.foldWord domain f 1 α := by
+    foldAtPoint (m := Id) domain h f α = ProximityGap.foldWord domain f 1 α := by
   open Domain in
   have : NeZero log_order := ⟨h⟩
   funext j
@@ -83,8 +83,8 @@ lemma foldAtPoint_eq_foldWord [DecidableEq F]
   set i : Fin (2 ^ log_order) :=
     j.castLE (Nat.pow_le_pow_right (by norm_num) (Nat.sub_le _ _))
   set half : Fin (2 ^ log_order) :=
-    ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
-  have h_fold : foldAtPoint (m := Id) domain f α j =
+    ⟨2 ^ (log_order - 1), Nat.pow_lt_pow_right (by norm_num) (by omega)⟩
+  have h_fold : foldAtPoint (m := Id) domain h f α j =
       (f i + f (i + half)) / 2 + α * ((f i - f (i + half)) / (2 * domain i)) := rfl
   rw [h_fold]
   have h_neg : domain (i + half) = -domain i := apply_add_half_eq_neg domain h i
@@ -111,14 +111,16 @@ def foldAtPointRec
     (domain : Domain.SmoothCosetFftDomain log_order F)
   (f : Fin (2 ^ log_order) → m F)
   {k : ℕ}
-  (α : Fin k → F) :
+  (α : Fin k → F)
+  (h : k ≤ log_order) :
   Fin (2 ^ (log_order - k)) → m F :=
   match k with
   | 0 => f
   | k + 1 => fun j ↦
     foldAtPoint
       (domain.subdomain k)
-      (foldAtPointRec domain f (Fin.init α))
+      (by omega)
+      (foldAtPointRec domain f (Fin.init α) (by omega))
       (α (Fin.last k))
       (j.cast (by rw [Nat.sub_sub]))
 
@@ -129,14 +131,14 @@ theorem foldAtPointRec_eq_iteratedFoldWord [DecidableEq F]
     {k : ℕ}
     (α : Fin k → F)
     (hk : k ≤ log_order) :
-    foldAtPointRec (m := Id) domain f α = ProximityGap.iteratedFoldWord domain f k α := by
+    foldAtPointRec (m := Id) domain f α hk = ProximityGap.iteratedFoldWord domain f k α := by
   induction k with
   | zero => rfl
   | succ k ih =>
     rw [ProximityGap.iteratedFoldWord_succ]
     funext j
-    change foldAtPoint (m := Id) (domain.subdomain k)
-      (foldAtPointRec (m := Id) domain f (Fin.init α)) (α (Fin.last k)) (j.cast _) = _
+    change foldAtPoint (m := Id) (domain.subdomain k) (by omega)
+      (foldAtPointRec (m := Id) domain f (Fin.init α) (by omega)) (α (Fin.last k)) (j.cast _) = _
     rw [ih (Fin.init α) (by omega), foldAtPoint_eq_foldWord _ (by omega)]
     rfl
 

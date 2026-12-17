@@ -26,7 +26,7 @@ noncomputable def verifierFinal
   {num_vars degZ degX : ℕ}
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars) :
+  (params : FoldingParams num_vars log_order) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
@@ -65,7 +65,11 @@ noncomputable def verifierFinal
           (fun i => OptionT.mk (OracleComp.queryBind
             (Sum.inr (Sum.inl ⟨.CodeWord, ⟨ω i, Domain.CosetFftDomain.mem_toFinset_self⟩⟩))
             (fun y => pure (some y))))
-          αs (rs ℓ))
+          αs
+          (Nat.lt_succ_iff.mp
+            ((params.num_sumcheck_rounds_lt (round := Fin.last _)).trans_le
+              (Nat.succ_le_succ (params.numVarsRec_le _))))
+          (rs ℓ))
     -- Decision phase - 3) a)
     guard (∀ ℓ : Fin (params.num_queries params.num_whir_rounds),
       f_hat_M.val.eval (fun j => (ω.subdomain k (rs ℓ)) ^ (2 ^ j.val)) = gs.get ℓ)

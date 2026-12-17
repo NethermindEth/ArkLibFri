@@ -182,7 +182,7 @@ theorem foldVerifier_spec
     (oracleStatement : ∀ i, OracleStatementPre domain i)
     (transcript : FullTranscript (foldPSpec domain k t)) :
     Pr{let out ← (OptionT.mk do
-      (simulateQ impl ((foldVerifier oSpec domain num_vars k t).toVerifier.run
+      (simulateQ impl ((foldVerifier oSpec domain num_vars k t h_domain).toVerifier.run
         ((statement, sumcheckStatement), oracleStatement) transcript)).run' (← init))}[
       out ≠
         (foldOutputStatement domain k statement sumcheckStatement
@@ -203,8 +203,7 @@ omit [Fintype F] in
 theorem verifierFinal_spec
     [Inhabited F]
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars)
-    (h_domain : num_vars ≤ log_order)
+    (params : FoldingParams num_vars log_order)
     (statement :
       StatementRound F num_vars degZ degX params.num_sumcheck_rounds
         (Fin.last params.num_whir_rounds))
@@ -284,7 +283,8 @@ theorem foldReduction_rbrSoundness
     (h_list : Code.IsListDecodable
       (ReedSolomon.code (domain.subdomain k : Fin (2 ^ (log_order - k)) ↪ F)
         (2 ^ (num_vars - k)) : Set (Fin (2 ^ (log_order - k)) → F)) δ' ℓ) :
-    (foldReduction oSpec domain num_vars (degZ := degZ) (degX := degX) k t).verifier.rbrSoundness
+    (foldReduction
+      oSpec domain num_vars (degZ := degZ) (degX := degX) k t h_domain).verifier.rbrSoundness
       init impl
       (relationMid domain num_vars k δ).language
       (relationPre (domain.subdomain k) (num_vars - k) δ').language
@@ -345,9 +345,8 @@ omit [Fintype F] in
 theorem reductionFinal_rbrSoundness
     [Inhabited F]
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars)
-    (δ : ℕ → ℝ≥0)
-    (h_domain : num_vars ≤ log_order) :
+    (params : FoldingParams num_vars log_order)
+    (δ : ℕ → ℝ≥0) :
     (reductionFinal (degZ := degZ) (degX := degX) oSpec domain params).verifier.rbrSoundness
       init impl
       (relationLastRound domain params δ).language
@@ -374,7 +373,7 @@ theorem reductionFinal_rbrSoundness
     init impl _ _ ?_ _ ?_
   · rintro ⟨⟨statement, sumcheckStatement⟩, oracleStatement⟩ tr _ h_bad
     have h_spec :=
-      verifierFinal_spec init impl domain params h_domain statement sumcheckStatement
+      verifierFinal_spec init impl domain params statement sumcheckStatement
         oracleStatement tr
     refine le_antisymm (le_trans (prEvent_mono _ _ _ ?_) h_spec.le) bot_le
     intro out _ h_checks
@@ -389,7 +388,7 @@ theorem reductionFinal_rbrSoundness
             params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
           (params.num_queries params.num_whir_rounds)
           (δ params.num_whir_rounds)
-          (by rw [numVarsRec_eq, subdomainRec_aux_eq]; exact Nat.sub_le_sub_right h_domain _)
+          (params.numVarsRec_le _)
           statement sumcheckStatement oracleStatement (tr.read 0 (by simp)) h_stmt)
       rintro c ⟨_, h_checks⟩
       simpa using h_checks
@@ -414,7 +413,8 @@ theorem oracleReduction_rbrSoundness
     (h_list' : Code.IsListDecodable
       (ReedSolomon.code (domain.subdomain k : Fin (2 ^ (log_order - k)) ↪ F)
         (2 ^ (num_vars - k)) : Set (Fin (2 ^ (log_order - k)) → F)) δ' ℓ') :
-    (oracleReduction oSpec domain num_vars (degZ := degZ) (degX := degX) k t).verifier.rbrSoundness
+    (oracleReduction
+      oSpec domain num_vars (degZ := degZ) (degX := degX) k t h_domain).verifier.rbrSoundness
       init impl
       (relationPre domain num_vars δ).language
       (relationPre (domain.subdomain k) (num_vars - k) δ').language
@@ -431,7 +431,7 @@ theorem oracleReduction_rbrSoundness
 noncomputable def roundError
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (degZ degX : ℕ)
-    (params : FoldingParams num_vars)
+    (params : FoldingParams num_vars log_order)
     (δ ℓ err : ℕ → ℝ≥0)
     (i : Fin params.num_whir_rounds) :
     (pSpecDefeqViable domain num_vars degZ degX params.num_sumcheck_rounds
@@ -449,7 +449,7 @@ noncomputable def roundError
 noncomputable def fullError
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (degZ degX : ℕ)
-    (params : FoldingParams num_vars)
+    (params : FoldingParams num_vars log_order)
     (δ ℓ err : ℕ → ℝ≥0) :
     (pSpecFull domain degZ degX params).ChallengeIdx → ℝ≥0 :=
   Sum.elim
@@ -468,9 +468,8 @@ noncomputable def fullError
 theorem reductionFinalFull_rbrSoundness
     [Inhabited F] [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars)
+    (params : FoldingParams num_vars log_order)
     (δ ℓ err : ℕ → ℝ≥0)
-    (h_domain : num_vars ≤ log_order)
     (h_list : ∀ i ≤ params.num_whir_rounds, ∀ j ≤ params.num_sumcheck_rounds i,
       Code.IsListDecodable
         (ReedSolomon.code

@@ -73,7 +73,8 @@ noncomputable def foldVerifier
   (num_vars : ℕ)
   {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
   (num_sumcheck_rounds : Fin (num_vars + 1))
-  (num_queries : ℕ) :
+  (num_queries : ℕ)
+  (h_domain : num_vars ≤ log_order) :
   OracleVerifier
     oSpec
     (Statement F num_vars degZ degX × Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
@@ -98,7 +99,7 @@ noncomputable def foldVerifier
           domain -- Lᵢ₋₁
           f_sub_i_sub_one -- fᵢ₋₁
           sumcheckStatement.challenges -- αᵢ₋₁
-
+          (by omega)
       /-
         b) ... appropriate locations.
         NB: Technically, the appropriate locations are `f i` and `f (i + half)` in `foldAtPoint`.

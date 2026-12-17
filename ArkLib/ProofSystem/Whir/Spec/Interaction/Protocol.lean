@@ -37,7 +37,7 @@ abbrev lastIterationProtocolSpec (m k t : ℕ) : OracleProtocolSpec :=
 
 variable (F log_order degZ degX) in
 /-- The protocol spec of WHIR. -/
-abbrev whirProtocolSpec (params : FoldingParams num_vars) : OracleProtocolSpec :=
+abbrev whirProtocolSpec (params : FoldingParams num_vars log_order) : OracleProtocolSpec :=
   repeatProtocolSpec
     (fun i ↦
       iterationProtocolSpec F (subdomainRec_aux log_order params.num_sumcheck_rounds i) degZ degX
@@ -54,7 +54,8 @@ noncomputable def iteration
     [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (k : Fin (num_vars + 1))
-    (t : ℕ) :
+    (t : ℕ)
+    (h_domain : num_vars ≤ log_order) :
     OracleScript
       (SumcheckStatement F num_vars degZ degX 0) (wordSlot F log_order).bundle
       (SumcheckStatement F (num_vars - k) degZ degX 0) (wordSlot F (log_order - k)).bundle
@@ -64,13 +65,14 @@ noncomputable def iteration
     input statement
     repeat j < k, statement (SumcheckStatement F num_vars degZ degX j)
       run sumcheckRound j
-    run foldRound domain k t
+    run foldRound domain k t h_domain
 
 /-- The last WHIR iteration. -/
 noncomputable def lastIteration
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (k : Fin (num_vars + 1))
-    (t : ℕ) :
+    (t : ℕ)
+    (h_domain : num_vars ≤ log_order) :
     OracleScript
       (SumcheckStatement F num_vars degZ degX 0) (wordSlot F log_order).bundle
       Unit OracleBundle.empty
@@ -80,13 +82,13 @@ noncomputable def lastIteration
     input statement
     repeat j < k, statement (SumcheckStatement F num_vars degZ degX j)
       run sumcheckRound j
-    run finalRound domain k t
+    run finalRound domain k t h_domain
 
 /-- WHIR (Construction 5.1 of [ACFY24b]). -/
 noncomputable def whir
     [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars) :
+    (params : FoldingParams num_vars log_order) :
     OracleScript
       (SumcheckStatement F num_vars degZ degX 0) (wordSlot F log_order).bundle
       Unit OracleBundle.empty
@@ -108,11 +110,13 @@ noncomputable def whir
         (subdomainRec domain params.num_sumcheck_rounds i)
         ⟨params.num_sumcheck_rounds i, params.num_sumcheck_rounds_lt (round := i.castSucc)⟩
         (params.num_queries i)
+        (params.numVarsRec_le i)
     run lastIteration
       (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
       ⟨params.num_sumcheck_rounds params.num_whir_rounds,
         params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
       (params.num_queries params.num_whir_rounds)
+      (params.numVarsRec_le _)
 
 end Spec
 

@@ -67,7 +67,7 @@ def relationMid
 
 def relationRound
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars)
+    (params : FoldingParams num_vars log_order)
     (δ : ℕ → ℝ≥0)
     (round : Fin (params.num_whir_rounds + 1)) :
     Set
@@ -85,7 +85,7 @@ def relationRound
 
 def relationLastRound
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars)
+    (params : FoldingParams num_vars log_order)
     (δ : ℕ → ℝ≥0) :
     letI round := params.num_whir_rounds
     letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds round
@@ -113,7 +113,7 @@ def relationLastRound
 /-- The output relation of the final step: the final verifier accepted. -/
 def relationFinal
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars) :
+    (params : FoldingParams num_vars log_order) :
     letI round := params.num_whir_rounds
     letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds round
     letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=

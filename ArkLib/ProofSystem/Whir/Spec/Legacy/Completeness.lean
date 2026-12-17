@@ -75,7 +75,8 @@ theorem foldReduction_perfectCompleteness
     (k : Fin (num_vars + 1))
     (t : ℕ)
     (h_domain : num_vars ≤ log_order) :
-    (foldReduction oSpec domain num_vars (degZ := degZ) (degX := degX) k t).perfectCompleteness
+    (foldReduction
+      oSpec domain num_vars (degZ := degZ) (degX := degX) k t h_domain).perfectCompleteness
       init impl (relationMid domain num_vars k)
       (relationPre (domain.subdomain k) (num_vars - k)) := by
   sorry
@@ -84,8 +85,7 @@ theorem foldReduction_perfectCompleteness
 theorem reductionFinal_perfectCompleteness
     [Inhabited F]
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars)
-    (h_domain : num_vars ≤ log_order) :
+    (params : FoldingParams num_vars log_order) :
     (reductionFinal (degZ := degZ) (degX := degX) oSpec domain params).perfectCompleteness
       init impl
       (relationMid
@@ -100,8 +100,7 @@ theorem reductionFinal_perfectCompleteness
 theorem reductionFinalFull_perfectCompleteness
     [Inhabited F] [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars)
-    (h_domain : num_vars ≤ log_order) :
+    (params : FoldingParams num_vars log_order) :
     (reductionFinalFull (degZ := degZ) (degX := degX) oSpec domain params).perfectCompleteness
       init impl (relationPre domain num_vars) Set.univ := by
   sorry
