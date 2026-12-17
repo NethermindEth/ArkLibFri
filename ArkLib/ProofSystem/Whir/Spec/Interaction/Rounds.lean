@@ -113,7 +113,9 @@ noncomputable def foldRound
     prover sends y0 : F := (foldMle k w.f_hat α).val.eval (powPoint (num_vars - k) z0)
     verifier sends challenge c : (Fin t → Fin (2 ^ (log_order - k))) × F
     verifier runs vals := readFold domain f α (by omega) c.1
-    output (nextStatement domain k statement statement.target α z0 y0 c.1 c.2 vals, Fin.elim0),
+    output
+      (nextStatement domain k statement.weightPolynomial statement.target α z0 y0 c.1 c.2 vals,
+        Fin.elim0),
       oracles g, witness ⟨foldMle k w.f_hat α⟩
 
 /-- The final round. -/

@@ -8,7 +8,7 @@ module
 public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.ProofSystem.Whir.Spec.Shared.Data
 public import ArkLib.ProofSystem.Whir.Spec.Legacy.FoldPSpec
-public import ArkLib.ProofSystem.Whir.Spec.Shared.Utils
+public import ArkLib.ProofSystem.Whir.Spec.Shared.Transition
 
 /-! # WHIR: prover of the fold phase -/
 
@@ -64,7 +64,7 @@ where
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
   sumcheck_target : F
   ω_hat : WeightPolynomial F num_vars degZ degX
-  z0 : Fin (num_vars - num_sumcheck_rounds) → F
+  z0 : F
 
 open Polynomial MvPolynomial in
 structure ProverStateRound3
@@ -82,7 +82,7 @@ where
   sumcheck_target : F
   ω_hat : WeightPolynomial F num_vars degZ degX
   y : F
-  z0 : Fin (num_vars - num_sumcheck_rounds) → F
+  z0 : F
 
 open Polynomial MvPolynomial in
 structure ProverStateRound4
@@ -92,18 +92,10 @@ structure ProverStateRound4
   (num_sumcheck_rounds : ℕ)
   (num_vars : ℕ)
   (degZ degX : ℕ)
-  (num_queries : ℕ)
 where
-  α : Fin num_sumcheck_rounds → F
-  f_hat : F⦃≤ 1⦄[X Fin num_vars]
   g : domain → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
-  γ : F
-  sumcheck_target : F
-  ω_hat : WeightPolynomial F num_vars degZ degX
-  y : F
-  zs : Fin (num_queries + 1) → Fin (num_vars - num_sumcheck_rounds) → F
-
+  statement : Statement F (num_vars - num_sumcheck_rounds) degZ degX
 
 -- TODO generalise and move
 open MvPolynomial in
@@ -206,7 +198,7 @@ where
     | 1 => ProverStateRound1 domain' num_sumcheck_rounds num_vars degZ degX
     | 2 => ProverStateRound2 domain' num_sumcheck_rounds num_vars degZ degX
     | 3 => ProverStateRound3 domain' num_sumcheck_rounds num_vars degZ degX
-    | 4 => ProverStateRound4 domain' num_sumcheck_rounds num_vars degZ degX num_queries
+    | 4 => ProverStateRound4 domain' num_sumcheck_rounds num_vars degZ degX
 
   input ins :=
     let whir_statement := ins.1.1.1
@@ -248,8 +240,7 @@ where
     | ⟨1, h⟩ => nomatch h
     | ⟨2, h⟩ => do -- out of domain answer
       let g_hat := state.g_hat
-      let z0 := state.z0
-      let y0 : F := g_hat.val.eval z0
+      let y0 : F := g_hat.val.eval (powPoint (num_vars - num_sumcheck_rounds) state.z0)
       let msg := y0
       let newState := {
         α := state.α
@@ -269,8 +260,6 @@ where
     | ⟨1, h⟩ => do -- receive out of domain sample
       return fun challenge => (
         let z0 : F := challenge
-        let z0 : Fin (num_vars - ↑num_sumcheck_rounds) → F :=
-          fun i ↦ z0 ^ (2 ^ i.1)
         let newState := {
           α := state.α
           f_hat := state.f_hat
@@ -284,63 +273,22 @@ where
       )
     | ⟨2, h⟩ => nomatch h
     | ⟨3, h⟩ => do
-      return fun challenge => (
-        let zs := challenge.1
-        let zs := Fin.cases state.z0
-          (fun i e ↦ (domain.subdomain num_sumcheck_rounds (zs i)) ^ (2 ^ e.1))
-        let γ := challenge.2
-        let newState := {
-          α := state.α
-          γ := γ
-          f_hat := state.f_hat
-          g := state.g
-          g_hat := state.g_hat
-          sumcheck_target := state.sumcheck_target
-          ω_hat := state.ω_hat
-          y := state.y
-          zs := zs
-        }
-        newState -- set up for next round
-      )
+      return fun challenge => {
+        g := state.g
+        g_hat := state.g_hat
+        -- Fold(f, α)(z) = ĝ(pow(z, m - k)), see
+        -- `ProximityGap.iteratedFoldWord_eq_evalOnPoints_powAlgHom` (Claim 4.15 of [ACFY24])
+        statement :=
+          nextStatement domain num_sumcheck_rounds state.ω_hat state.sumcheck_target state.α
+            state.z0 state.y challenge.1 challenge.2
+            (fun j ↦ state.g_hat.val.eval
+              (powPoint (num_vars - num_sumcheck_rounds)
+                (domain.subdomain num_sumcheck_rounds (challenge.1 j))))
+      }
 
-  output state := do
-    -- Fold(f, α)(z) = ĝ(pow(z, m - k)), see
-    -- `ProximityGap.iteratedFoldWord_eq_evalOnPoints_powAlgHom` (Claim 4.15 of [ACFY24])
-    let ys : Vector F (num_queries + 1) := Vector.cast (by grind) (
-      #v[state.y] ++
-      Vector.ofFn (fun j : Fin num_queries => state.g_hat.val.eval (state.zs j.succ))
-    )
-    let γ : F := state.γ
-    let zs := state.zs
-    --
-    let γ_poly : F[X Fin (num_vars - num_sumcheck_rounds + 1)] := MvPolynomial.C γ
-    let eq : Fin (num_queries + 1) → F[X Fin (num_vars - num_sumcheck_rounds + 1)] := fun i =>
-      ∏ (j : Fin (num_vars - num_sumcheck_rounds)), (
-        let b := MvPolynomial.C (zs i j)
-        let z := MvPolynomial.X j.succ
-        b * z + (1 - b) * (1 - z)
-      )
-    --
-    let newWeightPolynomial : WeightPolynomial F (num_vars - num_sumcheck_rounds) degZ degX :=
-      ⟨
-        Utils.foldWeight state.ω_hat.val state.α +
-        MvPolynomial.X 0 * ∑ (i : Fin (num_queries + 1)), γ_poly ^ (i.val + 1) * eq i,
-        Utils.whirWeightPolynomial_mem_restrictDegree state.ω_hat.2 state.α zs γ
-      ⟩
-    let newTarget :=
-      state.sumcheck_target + ∑ i, γ ^ (i.1 + 1) * ys.get i
-    --
-    let statement := {
-      target := newTarget
-      weightPolynomial := newWeightPolynomial
-    }
-    let oracleStatement := fun idx => match idx with
-      | .CodeWord => state.g
-    let witness := {
-      f_hat := state.g_hat
-    }
-    --
-    return ((statement, oracleStatement), witness)
+  output state :=
+    return ((state.statement, fun idx => match idx with | .CodeWord => state.g),
+      { f_hat := state.g_hat })
 
 end Spec
 

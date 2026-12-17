@@ -71,7 +71,7 @@ theorem honest_foldRound
     (h_rel : (((statement, α), f), w) ∈ roundRelation domain k)
     (z0 : F)
     (c : (Fin t → Fin (2 ^ (log_order - k))) × F) :
-    (((nextStatement domain k statement statement.target α z0
+    (((nextStatement domain k statement.weightPolynomial statement.target α z0
           ((foldMle k w.f_hat α).val.eval (powPoint (num_vars - k) z0)) c.1 c.2
           (fun j ↦ ProximityGap.iteratedFoldWord domain f k α (c.1 j)),
         (Fin.elim0 : Fin 0 → F)),

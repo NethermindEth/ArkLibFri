@@ -9,7 +9,7 @@ public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.ProofSystem.Whir.Spec.Shared.Data
 public import ArkLib.ProofSystem.Whir.Spec.Legacy.FoldPSpec
 public import ArkLib.ProofSystem.Whir.Spec.Shared.Folding
-public import ArkLib.ProofSystem.Whir.Spec.Shared.Utils
+public import ArkLib.ProofSystem.Whir.Spec.Shared.Transition
 
 /-! # WHIR: verifier of the fold phase -/
 
@@ -117,40 +117,10 @@ noncomputable def foldVerifier
         let gMapShiftpoints ← (Vector.finRange num_queries).mapM fun j ↦ g (shiftPoints j)
         let γᵢ : F := Challenges.combinationRandomness challenges
         let yᵢ₀ : F ← (Oracle.outOfDomainAnswer : Pythia _)
-        let αs : Fin num_sumcheck_rounds → F := sumcheckStatement.challenges
-        let w_hat : F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
-          Utils.foldWeight whirStatement.weightPolynomial.val αs
         let z0 := challenges foldPSpec.outOfDomainSample
-        let zs : Fin (num_queries + 1) → F :=
-          Fin.cases z0 (domain.subdomain num_sumcheck_rounds ∘ shiftPoints)
-        let γ_poly : F[X Fin (num_vars - num_sumcheck_rounds + 1)] := MvPolynomial.C γᵢ
-        let eq :
-          Fin (num_queries + 1) → F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
-        fun i =>
-          ∏ (j : Fin (num_vars - num_sumcheck_rounds)), (
-            let b := (MvPolynomial.C ((zs i)^(2^j.val)))
-            let z := (MvPolynomial.X j.succ)
-            b*z + (1 - b) * (1 - z)
-          )
-        let sum : F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
-          ∑ (i: Fin (num_queries + 1)), γ_poly^(i.val + 1) * eq i
-        let w_hat' : F[X Fin (num_vars - num_sumcheck_rounds + 1)] := w_hat + MvPolynomial.X 0 * sum
-        return {
-          /-
-            `ĥᵢ₋₁,ₖᵢ₋₁(αᵢ₋₁,ₖᵢ₋₁) + γᵢ · yᵢ,₀ + ∑_{j=1}^{tᵢ₋₁} γᵢ^{j+1} · gᵢ₋₁(zᵢ,ⱼ)`
-          -/
-          target :=
-            sumcheckStatement.target +
-            γᵢ * yᵢ₀ +
-            ∑ j : Fin num_queries, γᵢ ^ (j.1 + 2) * gMapShiftpoints.get j
-            --                          ^^^^^^^^ `γᵢ` from the previous summand holds `^1`
-          weightPolynomial :=
-            ⟨
-              w_hat',
-              Utils.whirWeightPolynomial_mem_restrictDegree whirStatement.weightPolynomial.2
-                αs (fun i j => zs i ^ 2 ^ j.val) γᵢ
-            ⟩
-        }
+        return nextStatement domain num_sumcheck_rounds whirStatement.weightPolynomial
+          sumcheckStatement.target sumcheckStatement.challenges z0 yᵢ₀ shiftPoints γᵢ
+          gMapShiftpoints.get
 
       outputOracle := Sum.inr {
         materializeOutput challenges oracles messages oracleIdx := match oracleIdx with

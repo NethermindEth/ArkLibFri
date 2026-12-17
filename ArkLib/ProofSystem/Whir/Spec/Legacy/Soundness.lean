@@ -42,7 +42,8 @@ noncomputable abbrev foldOutputStatement
     (shiftPoints : Fin t → Fin (2 ^ (log_order - k)))
     (γ : F) :
     Statement F (num_vars - k) degZ degX :=
-  nextStatement domain k statement sumcheckStatement.target sumcheckStatement.challenges
+  nextStatement domain k statement.weightPolynomial sumcheckStatement.target
+    sumcheckStatement.challenges
     z0 y0 shiftPoints γ (g ∘ shiftPoints)
 
 /-- The checks of `verifierFinal`, with `g = Fold(f, α)`. -/

@@ -117,7 +117,8 @@ theorem shift_challenge_spec
     (h_state : ((statement, α), f) ∉ roundLanguage domain δ k)
     (h_ood : ¬ OodCollision domain' (num_vars - k) g δ' z0) :
     Pr{let c ← $ᵗ ((Fin t → Fin (2 ^ (log_order - k))) × F)}[
-      ((nextStatement domain k statement statement.target α z0 y0 c.1 c.2
+      ((nextStatement domain k statement.weightPolynomial statement.target α z0 y0
+          c.1 c.2
           (fun j ↦ ProximityGap.iteratedFoldWord domain f k α (c.1 j)),
         (Fin.elim0 : Fin 0 → F)), g) ∈
         roundLanguage domain' δ' 0] ≤
@@ -237,7 +238,8 @@ theorem eval_foldRound
     (c : (Fin t → Fin (2 ^ (log_order - k))) × F) :
     (foldRound domain domain' k t h_domain (statement, α)).eval f ⟨g, z0, y0, c, ⟨⟩⟩ =
       ([],
-        (nextStatement domain k statement statement.target α z0 y0 c.1 c.2
+        (nextStatement domain k statement.weightPolynomial statement.target α z0 y0
+          c.1 c.2
           (fun j ↦ ProximityGap.iteratedFoldWord domain f k α (c.1 j)), Fin.elim0),
         g) := by
   simp only [foldRound, withInputOracles, Choreo.eval, VerifierComp.eval_monadBind,
@@ -337,7 +339,7 @@ theorem foldRound_rbrSoundness
       (fun z0 ↦ OodCollision domain' (num_vars - k) g δ' z0)
       fun z0 ↦ .message fun y0 ↦ .oracleChallenge
         (fun c ↦
-          ((nextStatement domain k x.1.1 x.1.1.target x.1.2 z0 y0 c.1 c.2
+          ((nextStatement domain k x.1.1.weightPolynomial x.1.1.target x.1.2 z0 y0 c.1 c.2
               (fun j ↦ ProximityGap.iteratedFoldWord domain x.2 k x.1.2 (c.1 j)),
             (Fin.elim0 : Fin 0 → F)), g) ∈ roundLanguage domain' δ' 0)
         fun _ ↦ .done)

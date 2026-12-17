@@ -94,7 +94,7 @@ noncomputable def nextStatement
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (k : Fin (num_vars + 1))
     {t : ℕ}
-    (statement : Statement F num_vars degZ degX)
+    (weight : WeightPolynomial F num_vars degZ degX)
     (target : F)
     (challenges : Fin k → F)
     (z0 y0 : F)
@@ -107,11 +107,11 @@ noncomputable def nextStatement
     target := target + γ * y0 + ∑ j : Fin t, γ ^ (j.1 + 2) * vals j
     weightPolynomial :=
       ⟨
-        Utils.foldWeight statement.weightPolynomial.val challenges +
+        Utils.foldWeight weight.val challenges +
         X 0 * ∑ i : Fin (t + 1), C γ ^ (i.val + 1) *
           ∏ j : Fin (num_vars - k),
             (C (zs i ^ 2 ^ j.val) * X j.succ + (1 - C (zs i ^ 2 ^ j.val)) * (1 - X j.succ)),
-        Utils.whirWeightPolynomial_mem_restrictDegree statement.weightPolynomial.2
+        Utils.whirWeightPolynomial_mem_restrictDegree weight.2
           challenges (fun i j ↦ zs i ^ 2 ^ j.val) γ
       ⟩
   }
