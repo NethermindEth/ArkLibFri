@@ -8,7 +8,7 @@ module
 public import ArkLib.Data.CodingTheory.ListDecodability
 public import ArkLib.Data.CodingTheory.ProximityGenerator.Basic
 public import ArkLib.ProofSystem.Whir.Spec.Legacy.Relations
-public import ArkLib.ProofSystem.Whir.Spec.Shared.Soundness
+public import ArkLib.ProofSystem.Whir.Spec.Shared.SumcheckRound
 
 /-! # WHIR: soundness specifications -/
 
@@ -92,8 +92,34 @@ theorem sumcheck_challenge_spec
         oracleStatement) ∈ (relationMid domain num_vars j.succ δ).language] ≤
       (sumcheckError F degZ degX ℓ err : ℝ≥0) := by
   have : Inhabited F := ⟨0⟩
-  refine prEvent_uniformSample_le_of_mass _ _ ?_
-  sorry
+  have h_far : ¬ δᵣ(
+      ProximityGap.iteratedFoldWord domain (oracleStatement .CodeWord) j
+        sumcheckStatement.challenges,
+      ReedSolomon.constrainedCode (domain.subdomain j) (num_vars - j)
+        (Utils.foldWeight statement.weightPolynomial.val sumcheckStatement.challenges)
+        sumcheckStatement.target) ≤ δ :=
+    fun h ↦ h_state ((Set.mem_language_iff _ _).mpr ⟨⟨⟨0, zero_mem _⟩⟩, h⟩)
+  have h_sum : h.val.eval 0 + h.val.eval 1 = sumcheckStatement.target := by
+    simpa [Fin.sum_univ_two, booleanDomain] using h_valid
+  rw [← Domain.CosetFftDomain.subdomain_subdomain_one] at h_mca h_rate
+  refine prEvent_uniformSample_le_of_mass _ _
+    (le_trans (MeasureTheory.measure_mono fun a h_a ↦ ?_)
+      (sumcheckRound_mass (domain.subdomain j) (num_vars - j) δ ℓ err (by omega) (by omega)
+        h_list h_mca h_rate (Utils.foldWeight statement.weightPolynomial.val
+          sumcheckStatement.challenges)
+        (Utils.foldWeight_degreeOf_le statement.weightPolynomial.2 sumcheckStatement.challenges)
+        sumcheckStatement.target _ h_far h))
+  obtain ⟨_, h_a⟩ := (Set.mem_language_iff _ _).mp h_a
+  refine ⟨h_sum, ?_⟩
+  change δᵣ(ProximityGap.iteratedFoldWord domain (oracleStatement .CodeWord) (j + 1)
+      (Fin.snoc sumcheckStatement.challenges a),
+    ReedSolomon.constrainedCode (domain.subdomain (j + 1)) (num_vars - (j + 1))
+      (Utils.foldWeight statement.weightPolynomial.val (Fin.snoc sumcheckStatement.challenges a))
+      (h.val.eval a)) ≤ δ at h_a
+  rw [ProximityGap.iteratedFoldWord_succ', ← foldWeight_foldWeight,
+    ← Domain.CosetFftDomain.subdomain_subdomain_one] at h_a
+  simp only [Fin.snoc_castSucc, Fin.snoc_last] at h_a
+  exact h_a
 
 /-- Out-of-domain sample (Theorem 5.2 item 2, Lemma 4.25 of [ACFY24b]). -/
 theorem outOfDomain_challenge_spec

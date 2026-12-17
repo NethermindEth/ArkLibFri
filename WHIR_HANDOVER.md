@@ -23,16 +23,15 @@ and `Legacy/Relations.lean` were there before this work.
 
 ## Remaining sorries
 
+The interaction model is done: `whir_rbrSoundness` and `whir_completeness` depend only on
+`propext`, `Classical.choice` and `Quot.sound`.
+
 | File | Declaration | What it is |
 |---|---|---|
-| `Interaction/Soundness.lean` | `sumcheck_challenge_spec` | Claim 5.3. The only sorry left under `whir_rbrSoundness`. |
-| `Legacy/Soundness.lean` | `sumcheck_challenge_spec` | The same claim in the legacy form. |
 | `Legacy/Soundness.lean` | `sumcheckReduction_rbrSoundness`, `oracleReduction_rbrSoundness`, `reductionFinalFull_rbrSoundness` | Composition. The legacy layer has no `seqCompose` round-by-round theorem; `append_rbrSoundness_of_pure_first` and `liftContext_rbrSoundness` exist. |
-| `Interaction/Completeness.lean` | `honest_sumcheckRound`, `honest_foldOracle`, `honest_codeSwitch` | Deterministic facts about the honest prover. No sampler, so no Foxglove. |
-| `Legacy/Completeness.lean` | four `perfectCompleteness` statements | Not reduced to honest-prover lemmas yet. |
+| `Legacy/Completeness.lean` | four `perfectCompleteness` statements | Not reduced to honest-prover lemmas yet. The interaction-model lemmas below should carry over. |
 
-Order of work: `sumcheck_challenge_spec` in both models, then interaction completeness, then
-the legacy compositions and legacy completeness.
+Order of work: the legacy compositions, then legacy completeness.
 
 ## What is proved and how
 
@@ -55,8 +54,20 @@ All in `Whir/Spec/Shared/Soundness.lean` unless noted.
   `Shared/Utils.lean` (`vector_mapM_hom_of_pure`, `simulateQ_run_bind_of_pure`,
   `simulateQ_run_vector_mapM_of_pure`, `simulateQ_run_pure`, `simulateQ_run_bind`).
 - `Utils.foldWeight_elim0`: `foldWeight w Fin.elim0 = w`.
+- `Shared/SumcheckRound.lean`, Claim 5.3: `sumcheckRound_mass` is the one-level bound, from
+  `folding_reflects_balls` at `k = 1` and `foldWord_eq_evalOnPoints_powAlgHom`. The honest
+  round polynomial is `roundPolynomial`, with `eval_roundPolynomial`,
+  `eval_zero_add_eval_one_roundPolynomial`, `sum_eval_foldWeight_fixFirst` and
+  `natDegree_roundPolynomial_le`. `foldWeight_foldWeight` composes two weight folds. Both
+  `sumcheck_challenge_spec`s derive from `sumcheckRound_mass`.
+- `Interaction/Completeness.lean`: `sum_eval_foldWeight_fixPrefix` equates the WHIR weight
+  constraint after the rounds `α` with the sumcheck relation `Sumcheck.Spec.relationRound` for
+  `ŵ(f̂(X), X)`. `honest_sumcheckRound` then uses the sumcheck lemmas
+  `projected_sum_of_relationRound` and `relationRound_projected_output`. `honest_foldOracle`
+  uses `iteratedFoldWord_eq_evalOnPoints_powAlgHom` and `fixFirstVariablesOfMQP_eq_bind₁`, with
+  `k = 0` handled on its own. `honest_codeSwitch` uses `weightConstraint_add_iff`.
 
-## Plan for `sumcheck_challenge_spec` (Claim 5.3)
+## Plan for `sumcheck_challenge_spec` (Claim 5.3), now done
 
 Prove one pure lemma at one fold level, then derive both specs from it.
 
@@ -161,6 +172,11 @@ definitionally `num_vars - (j + 1)`, so no casts appear.
 - A second `lake build` in the same checkout waits for the first.
 - Explore with a scratch file that imports the module and `lake env lean file.lean`. It is
   much faster than rebuilding the library.
+- `folding_reflects_balls` times out unless `d` and `n` are given explicitly.
+- `simpa … using h` checks the result at reducible transparency, so it rejects goals that differ
+  only by `n - (j + 1)` against `n - j - 1` or by eta. Use `simp only … at h; exact h`.
+- A `rw` under `fixPrefix` fails on the dependent subtype. State the equation on `.val` with
+  explicit types and rewrite with it.
 
 ## Dependencies
 

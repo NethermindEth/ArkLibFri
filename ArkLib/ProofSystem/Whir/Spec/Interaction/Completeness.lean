@@ -46,6 +46,36 @@ def relation
 section Honest
 
 omit [DecidableEq F] in
+/-- `∑_b ŵ(f̂(α, b), α, b)`, the sum in the weight constraint after the rounds `α`, is the
+sumcheck sum of `ŵ(f̂(X), X)` over the hypercube with the prefix `α`. -/
+theorem sum_eval_foldWeight_fixPrefix
+    (k : Fin (num_vars + 1))
+    (weight : WeightPolynomial F num_vars degZ degX)
+    (f_hat : F⦃≤ 1⦄[X Fin num_vars])
+    (α : Fin k → F) :
+    ∑ b : Fin (num_vars - k) → Fin 2,
+        eval (ReedSolomon.toWeightAssignment (fixPrefix _ k f_hat α).val b)
+          (Utils.foldWeight weight.val α) =
+      ∑ x ∈ (Finset.univ.map (booleanDomain F)) ^ᶠ (num_vars - k),
+        eval (Fin.append α x ∘ Fin.cast (by omega))
+          (Witness.composePolynomials f_hat weight).val := by
+  classical
+  rw [Finset.map_eq_image, Fintype.piFinset_image, Fintype.piFinset_univ,
+    Finset.sum_image fun b _ b' _ h ↦ funext fun i ↦ (booleanDomain F).injective (congrFun h i)]
+  refine Finset.sum_congr rfl fun b _ ↦ ?_
+  rw [Utils.foldWeight, eval_eval₂_C, Witness.composePolynomials, eval_eval₂_C]
+  refine congrArg (fun x ↦ eval x weight.val) (funext fun i ↦ ?_)
+  refine Fin.cases ?_ (fun i ↦ ?_) i
+  · simp only [Fin.cases_zero, MvPolynomial.eval_X]
+    exact eval_fixFirstVariablesOfMQP_append _ _ _ _
+  · simp only [Fin.cases_succ, MvPolynomial.eval_X]
+    split_ifs with h_i
+    · simp [Fin.append, Fin.addCases, h_i]
+      rfl
+    · simp [Fin.append, Fin.addCases, h_i, ReedSolomon.toWeightAssignment, booleanDomain,
+        Fin.subNat]
+
+omit [DecidableEq F] in
 /-- The honest round polynomial passes the sumcheck check and keeps the relation. -/
 theorem honest_sumcheckRound
     (domain : Domain.SmoothCosetFftDomain log_order F)
@@ -63,7 +93,24 @@ theorem honest_sumcheckRound
     h.val.eval 0 + h.val.eval 1 = statement.target ∧
     ∀ a, ((({ statement with target := h.val.eval a }, Fin.snoc α a), f), w) ∈
       roundRelation domain (j + 1) := by
-  sorry
+  obtain ⟨h_j, h_enc, h_w⟩ := h_rel
+  let i : Fin num_vars := j.castLE (by omega)
+  let p := Witness.composePolynomials w.f_hat statement.weightPolynomial
+  have h_round : (((⟨statement.target, α⟩ : Sumcheck.Spec.StatementRound F num_vars i.castSucc),
+      fun _ ↦ p), ()) ∈
+      Sumcheck.Spec.relationRound F num_vars (degZ + degX) (booleanDomain F) i.castSucc := by
+    change _ = _
+    rw [← h_w]
+    exact (sum_eval_foldWeight_fixPrefix ⟨j, by omega⟩ _ _ α).symm
+  refine ⟨?_, fun a ↦ ⟨by omega, h_enc, ?_⟩⟩
+  · have h_sum := Sumcheck.Spec.SingleRound.projected_sum_of_relationRound F num_vars
+      (degZ + degX) (booleanDomain F) i _ p h_round
+    rw [Finset.sum_map_toList] at h_sum
+    simpa [Fin.sum_univ_two, booleanDomain] using h_sum
+  · unfold ReedSolomon.weightConstraint
+    rw [sum_eval_foldWeight_fixPrefix ⟨j + 1, by omega⟩]
+    exact Sumcheck.Spec.SingleRound.relationRound_projected_output F num_vars (degZ + degX)
+      (booleanDomain F) i ⟨statement.target, α⟩ p a
 
 /-- The fold of the honest word is the encoding of `f̂(α, ·)` (Claim 4.15 of [ACFY24b]). -/
 theorem honest_foldOracle
@@ -80,7 +127,29 @@ theorem honest_foldOracle
         ProximityGap.iteratedFoldWord domain f k α),
       (⟨fixPrefix _ k w.f_hat α⟩ : WitnessPreSumcheck F (num_vars - k))) ∈
       relation (domain.subdomain k) := by
-  sorry
+  obtain ⟨_, h_enc, h_w⟩ := h_rel
+  refine ⟨?_, h_w⟩
+  change ProximityGap.iteratedFoldWord domain f k α =
+    encode (domain.subdomain k) (fixPrefix _ k w.f_hat α)
+  change f = encode domain w.f_hat at h_enc
+  subst h_enc
+  obtain ⟨_ | k, h_k⟩ := k
+  · have h_α : α = Fin.elim0 := funext fun i ↦ i.elim0
+    subst h_α
+    have h_fix : fixPrefix num_vars ⟨0, h_k⟩ w.f_hat Fin.elim0 = w.f_hat :=
+      Subtype.ext (fixFirstVariablesOfMQP_zero _ _)
+    change encode domain w.f_hat = encode (domain.subdomain 0) _
+    rw [h_fix, Domain.CosetFftDomain.subdomain_zero_eq_self]
+  · have : ProximityGap.FoldingContext (k + 1) num_vars log_order :=
+      ProximityGap.FoldingContext.mk' (by omega) (by omega) h_domain
+    rw [encode, ProximityGap.iteratedFoldWord_eq_evalOnPoints_powAlgHom (g := w.f_hat) rfl, encode]
+    have h_fix : (fixPrefix num_vars ⟨k + 1, h_k⟩ w.f_hat α).val =
+        MvPolynomial.aeval (fun i : Fin num_vars ↦ if h : i.val < k + 1 then
+          MvPolynomial.C (α ⟨i.val, h⟩) else MvPolynomial.X
+            (⟨i.val - (k + 1), by have := i.isLt; omega⟩ : Fin (num_vars - (k + 1))))
+          w.f_hat.val :=
+      fixFirstVariablesOfMQP_eq_bind₁ _ _ _
+    rw [h_fix]
 
 omit [DecidableEq F] in
 /-- The honest code switch keeps the relation. -/
@@ -90,8 +159,6 @@ theorem honest_codeSwitch
     {log_order' : ℕ}
     (domain' : Domain.SmoothCosetFftDomain log_order' F)
     {t : ℕ}
-    (h_domain : num_vars ≤ log_order)
-    (h_domain' : num_vars ≤ log_order')
     (statement : Statement F num_vars degZ degX)
     (f : Fin (2 ^ log_order) → F)
     (w : WitnessPreSumcheck F num_vars)
@@ -103,7 +170,27 @@ theorem honest_codeSwitch
         (Fin.elim0 : Fin 0 → F)),
       encode domain' w.f_hat), w) ∈
       roundRelation domain' 0 := by
-  sorry
+  obtain ⟨h_enc, h_w⟩ := h_rel
+  change f = encode domain w.f_hat at h_enc
+  subst h_enc
+  refine ⟨Nat.zero_le _, rfl, ?_⟩
+  rw [show ∀ h, fixPrefix num_vars ⟨0, h⟩ w.f_hat Fin.elim0 = w.f_hat from
+    fun _ ↦ Subtype.ext (fixFirstVariablesOfMQP_zero _ _)]
+  erw [Utils.foldWeight_elim0]
+  change ReedSolomon.weightConstraint w.f_hat.val
+    (statement.weightPolynomial.val + MvPolynomial.X 0 * ∑ i : Fin (t + 1),
+      MvPolynomial.C c.2 ^ (i.val + 1) *
+      rename Fin.succ (eqPolynomial (powPoint num_vars
+        ((Fin.cases z0 (domain ∘ c.1) : Fin (t + 1) → F) i))))
+    (statement.target + c.2 * (LinearMvExtension.powAlgHom w.f_hat.val).eval z0 +
+      ∑ j : Fin t, c.2 ^ (j.1 + 2) * encode domain w.f_hat (c.1 j))
+  unfold ReedSolomon.weightConstraint at h_w
+  rw [weightConstraint_add_iff _ w.f_hat.2, h_w, Fin.sum_univ_succ, add_assoc]
+  congr 1
+  simp only [Fin.cases_zero, Fin.cases_succ, Function.comp_apply, Fin.val_zero, Fin.val_succ,
+    zero_add, pow_one, encode, ReedSolomon.evalOnPoints, LinearMap.coe_mk, AddHom.coe_mk,
+    LinearMvExtension.eval_powAlgHom]
+  rfl
 
 omit [DecidableEq F] in
 /-- The honest final polynomial passes the final checks. -/
@@ -166,9 +253,7 @@ theorem codeSwitch_perfectlyComplete
     (domain : Domain.SmoothCosetFftDomain log_order F)
     {log_order' : ℕ}
     (domain' : Domain.SmoothCosetFftDomain log_order' F)
-    (t : ℕ)
-    (h_domain : num_vars ≤ log_order)
-    (h_domain' : num_vars ≤ log_order') :
+    (t : ℕ) :
     PerfectlyComplete
       (codeSwitch (num_vars := num_vars) (degZ := degZ) (degX := degX) domain domain' t)
       (relation domain) (roundRelation domain' 0) := by
@@ -184,7 +269,7 @@ theorem codeSwitch_perfectlyComplete
     VerifierComp.eval_monadPure] at h_obs
   obtain ⟨_, ⟨z0, _, ⟨_, ⟨c, rfl⟩, rfl⟩, rfl⟩, rfl⟩ := h_obs
   rw [VerifierComp.eval_ofFn_of_checks_eq_nil _ _ _ fun _ ↦ rfl]
-  exact ⟨rfl, honest_codeSwitch domain domain' h_domain h_domain' statement f w h_rel z0 c⟩
+  exact ⟨rfl, honest_codeSwitch domain domain' statement f w h_rel z0 c⟩
 
 /-- Perfect completeness of the final round. -/
 theorem finalRound_perfectlyComplete
@@ -219,8 +304,7 @@ theorem iteration_perfectlyComplete
     (domain' : Domain.SmoothCosetFftDomain log_order' F)
     (k : Fin (num_vars + 1))
     (t : ℕ)
-    (h_domain : num_vars ≤ log_order)
-    (h_domain' : num_vars - k ≤ log_order') :
+    (h_domain : num_vars ≤ log_order) :
     PerfectlyComplete (iteration (degZ := degZ) (degX := degX) domain domain' k t h_domain)
       (roundRelation domain 0) (roundRelation domain' 0) :=
   PerfectlyComplete.repeatUp (m := .oracle)
@@ -234,7 +318,7 @@ theorem iteration_perfectlyComplete
     (roundRelation domain)
     (fun j ↦ sumcheckRound_perfectlyComplete domain j)
     ((foldOracle_perfectlyComplete domain k h_domain).bind
-      (codeSwitch_perfectlyComplete (domain.subdomain k) domain' t (by omega) h_domain'))
+      (codeSwitch_perfectlyComplete (domain.subdomain k) domain' t))
 
 /-- Perfect completeness of the last WHIR iteration. -/
 theorem lastIteration_perfectlyComplete
@@ -284,8 +368,7 @@ theorem whir_perfectlyComplete
         (params.num_queries params.num_whir_rounds) (domains.numVarsRec_le _) x)
     (fun i ↦ roundRelation (domains.domain i) 0)
     (fun i ↦
-      iteration_perfectlyComplete _ _ _ _ (domains.numVarsRec_le i)
-        (domains.numVarsRec_le (i + 1)))
+      iteration_perfectlyComplete _ _ _ _ (domains.numVarsRec_le i))
     (lastIteration_perfectlyComplete _ _ _ (domains.numVarsRec_le _))
 
 /-- Completeness of WHIR with error `0`, for every challenge oracle. -/

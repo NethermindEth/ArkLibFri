@@ -1438,6 +1438,7 @@ public import ArkLib.ProofSystem.Whir.Spec.Shared.Folding
 public import ArkLib.ProofSystem.Whir.Spec.Shared.FoldingParams
 public import ArkLib.ProofSystem.Whir.Spec.Shared.RoundTypes
 public import ArkLib.ProofSystem.Whir.Spec.Shared.Soundness
+public import ArkLib.ProofSystem.Whir.Spec.Shared.SumcheckRound
 public import ArkLib.ProofSystem.Whir.Spec.Shared.Transition
 public import ArkLib.ProofSystem.Whir.Spec.Shared.Utils
 public import ArkLib.ProofSystem.Whir.Weight

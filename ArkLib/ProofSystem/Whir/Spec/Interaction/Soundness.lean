@@ -9,7 +9,7 @@ public import ArkLib.Data.Probability.Instances
 public import ArkLib.Interactive.Choreo.Soundness
 public import ArkLib.Interactive.Security.Implications.BadEvents
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Protocol
-public import ArkLib.ProofSystem.Whir.Spec.Shared.Soundness
+public import ArkLib.ProofSystem.Whir.Spec.Shared.SumcheckRound
 
 /-! # WHIR: round-by-round soundness -/
 
@@ -86,7 +86,23 @@ theorem sumcheck_challenge_spec
       (({ statement with target := h.val.eval a }, Fin.snoc α a), f) ∈
         roundLanguage domain δ (j + 1)] ≤
       (sumcheckError F degZ degX ℓ err : ℝ≥0) := by
-  sorry
+  have : Inhabited F := ⟨0⟩
+  rw [← Domain.CosetFftDomain.subdomain_subdomain_one] at h_mca h_rate
+  refine prEvent_uniformSample_le_of_mass _ _
+    (le_trans (MeasureTheory.measure_mono fun a h_a ↦ ?_)
+      (sumcheckRound_mass (domain.subdomain j) (num_vars - j) δ ℓ err (by omega) (by omega)
+        h_list h_mca h_rate (Utils.foldWeight statement.weightPolynomial.val α)
+        (Utils.foldWeight_degreeOf_le statement.weightPolynomial.2 α) statement.target
+        (ProximityGap.iteratedFoldWord domain f j α) h_state h))
+  obtain ⟨h_sum, h_a⟩ := h_a
+  refine ⟨h_sum, ?_⟩
+  change δᵣ(ProximityGap.iteratedFoldWord domain f (j + 1) (Fin.snoc α a),
+    ReedSolomon.constrainedCode (domain.subdomain (j + 1)) (num_vars - (j + 1))
+      (Utils.foldWeight statement.weightPolynomial.val (Fin.snoc α a)) (h.val.eval a)) ≤ δ at h_a
+  rw [ProximityGap.iteratedFoldWord_succ', ← foldWeight_foldWeight,
+    ← Domain.CosetFftDomain.subdomain_subdomain_one] at h_a
+  simp only [Fin.snoc_castSucc, Fin.snoc_last] at h_a
+  exact h_a
 
 /-- Out-of-domain sample (Theorem 5.2 item 2, Lemma 4.25 of [ACFY24b]). -/
 theorem outOfDomain_challenge_spec
