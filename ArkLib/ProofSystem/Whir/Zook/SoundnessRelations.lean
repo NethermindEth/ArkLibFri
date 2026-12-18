@@ -19,6 +19,8 @@ e.g. viz. definition 5.7.
 So we'll need to combine and uncombine.
 -/
 
+section Shuffle
+
 /--
 We write the messages of Cin,i as
 pairs (f , v) ∈ R2ki ℓi × R2ki ai whose b-th blocks (fb, vb) form the message of the b-th row, and linear
@@ -49,6 +51,10 @@ def Enc_C_flat [Semiring R] {ι «Σ» : Type} {k dₘ dₛ r : ℕ}
     let mask := blocks R (k + 1) (p dₘ dₛ) fun i ↦ randomness (Fin.castAdd _ i)
     let seed := rowBlocks R k r fun i ↦ randomness (Fin.natAdd _ i)
     interleavedEncoding' Enc_C (fun b ↦ Fin.append (main b) (aux b)) mask seed
+
+end Shuffle
+
+section ShuffleLemmas
 
 section
 
@@ -98,6 +104,8 @@ theorem Enc_C_flat_apply :
   simp [Enc_C_flat, interleavedEncoding', interleavedEncoding]
 
 end
+
+end ShuffleLemmas
 
 /--
 `def relationPre`
