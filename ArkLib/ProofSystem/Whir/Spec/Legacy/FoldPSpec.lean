@@ -25,12 +25,11 @@ namespace pSpec
 def sendFoldedFunction
     {F : Type} [Field F] [DecidableEq F]
     {n : ℕ}
-    (domain : Domain.SmoothCosetFftDomain n F)
-    (k : ℕ) :
+    (_domain : Domain.SmoothCosetFftDomain n F) :
   ProtocolSpec 1 :=
     ⟨
         !v[.P_to_V],
-        !v[domain.subdomain k → F]
+        !v[Fin (2 ^ n) → F]
     ⟩
 
 def outOfDomainSample (F : Type) :
@@ -68,11 +67,13 @@ def foldPSpec
     {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
+  {log_order' : ℕ}
+  (domain' : Domain.SmoothCosetFftDomain log_order' F)
   {num_vars : ℕ}
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (num_queries : ℕ) :
   ProtocolSpec 4 :=
-  (pSpec.sendFoldedFunction domain num_sumcheck_rounds) ++ₚ
+  (pSpec.sendFoldedFunction domain') ++ₚ
   (pSpec.outOfDomainSample F) ++ₚ
   (pSpec.outOfDomainAnswer F) ++ₚ
   (pSpec.shiftQueriesAndCombinationRandomness num_sumcheck_rounds num_queries domain)
@@ -81,50 +82,60 @@ def foldPSpec.foldedFunction
     {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   {domain : Domain.SmoothCosetFftDomain log_order F}
+  {log_order' : ℕ}
+  {domain' : Domain.SmoothCosetFftDomain log_order' F}
   {num_vars : ℕ}
   {num_sumcheck_rounds : Fin (num_vars + 1)}
   {num_queries : ℕ} :
-  (foldPSpec domain num_sumcheck_rounds num_queries).MessageIdx := ⟨0, rfl⟩
+  (foldPSpec domain domain' num_sumcheck_rounds num_queries).MessageIdx := ⟨0, rfl⟩
 
 def foldPSpec.outOfDomainSample
     {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   {domain : Domain.SmoothCosetFftDomain log_order F}
+  {log_order' : ℕ}
+  {domain' : Domain.SmoothCosetFftDomain log_order' F}
   {num_vars : ℕ}
   {num_sumcheck_rounds : Fin (num_vars + 1)}
   {num_queries : ℕ} :
-  (foldPSpec domain num_sumcheck_rounds num_queries).ChallengeIdx := ⟨1, rfl⟩
+  (foldPSpec domain domain' num_sumcheck_rounds num_queries).ChallengeIdx := ⟨1, rfl⟩
 
 def foldPSpec.outOfDomainAnswer
     {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   {domain : Domain.SmoothCosetFftDomain log_order F}
+  {log_order' : ℕ}
+  {domain' : Domain.SmoothCosetFftDomain log_order' F}
   {num_vars : ℕ}
   {num_sumcheck_rounds : Fin (num_vars + 1)}
   {num_queries : ℕ} :
-  (foldPSpec domain num_sumcheck_rounds num_queries).MessageIdx := ⟨2, rfl⟩
+  (foldPSpec domain domain' num_sumcheck_rounds num_queries).MessageIdx := ⟨2, rfl⟩
 
 def foldPSpec.shiftQueriesAndCombinationRandomness
     {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   {domain : Domain.SmoothCosetFftDomain log_order F}
+  {log_order' : ℕ}
+  {domain' : Domain.SmoothCosetFftDomain log_order' F}
   {num_vars : ℕ}
   {num_sumcheck_rounds : Fin (num_vars + 1)}
   {num_queries : ℕ} :
-  (foldPSpec domain num_sumcheck_rounds num_queries).ChallengeIdx := ⟨3, rfl⟩
+  (foldPSpec domain domain' num_sumcheck_rounds num_queries).ChallengeIdx := ⟨3, rfl⟩
 
 instance foldPSpecInstance
   {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
+  {log_order' : ℕ}
+  (domain' : Domain.SmoothCosetFftDomain log_order' F)
   {num_vars : ℕ}
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (num_queries : ℕ)
-  (idx : (foldPSpec domain num_sumcheck_rounds num_queries).MessageIdx) :
-  OracleInterface ((foldPSpec domain num_sumcheck_rounds num_queries).Message idx)
+  (idx : (foldPSpec domain domain' num_sumcheck_rounds num_queries).MessageIdx) :
+  OracleInterface ((foldPSpec domain domain' num_sumcheck_rounds num_queries).Message idx)
 where
   Query := match idx with
-    | ⟨0, _⟩ =>  domain.subdomain num_sumcheck_rounds.1
+    | ⟨0, _⟩ =>  Fin (2 ^ log_order')
     | ⟨1, h⟩ => nomatch h
     | ⟨2, _⟩ => Unit
     | ⟨3, h⟩ => nomatch h
@@ -145,10 +156,12 @@ instance
     {F : Type} [Field F] [DecidableEq F] [SampleableType F]
     {log_order : ℕ}
     (domain : Domain.SmoothCosetFftDomain log_order F)
+    {log_order' : ℕ}
+    (domain' : Domain.SmoothCosetFftDomain log_order' F)
     {num_vars : ℕ}
     (num_sumcheck_rounds : Fin (num_vars + 1))
     (num_queries : ℕ) :
-    ∀ idx, SampleableType ((foldPSpec domain num_sumcheck_rounds num_queries).Challenge idx)
+    ∀ idx, SampleableType ((foldPSpec domain domain' num_sumcheck_rounds num_queries).Challenge idx)
   | ⟨0, h⟩ => nomatch h
   | ⟨1, _⟩ => (inferInstance : SampleableType F)
   | ⟨2, h⟩ => nomatch h

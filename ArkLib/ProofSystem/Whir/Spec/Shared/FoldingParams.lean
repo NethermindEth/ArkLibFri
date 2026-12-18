@@ -38,6 +38,37 @@ lemma num_sumcheck_rounds_lt
 
 end FoldingParams
 
+/-- The evaluation domains `Lᵢ` of the words `fᵢ`, with `|Lᵢ| ≥ 2^(mᵢ)`. -/
+structure Domains (F : Type) [Field F] {num_vars : ℕ} (params : FoldingParams num_vars) where
+  log_order : ℕ → ℕ
+  domain : (round : ℕ) → Domain.SmoothCosetFftDomain (log_order round) F
+  numVarsRec_le :
+    ∀ round, numVarsRec num_vars params.num_sumcheck_rounds round ≤ log_order round
+
+abbrev OracleStatementRound {F : Type} [Field F] [DecidableEq F] {num_vars num_rounds : ℕ}
+    {params : FoldingParams num_vars}
+    (domains : Domains F params)
+    (round : Fin num_rounds)
+    (idx : OracleIdxPre) : Type :=
+  OracleStatementPre (domains.domain round.val) idx
+
+/-- `|Lᵢ^(2^kᵢ)| ≥ 2^(mᵢ₊₁)` when `|L₀| ≥ 2^m`. -/
+lemma numVarsRec_le_subdomainRec_aux {num_vars log_order : ℕ} (h : num_vars ≤ log_order)
+    (step : ℕ → ℕ) (round : ℕ) :
+    numVarsRec num_vars step round ≤ subdomainRec_aux log_order step round := by
+  rw [numVarsRec_eq, subdomainRec_aux_eq]
+  exact Nat.sub_le_sub_right h _
+
+/-- The domains `Lᵢ₊₁ = Lᵢ^(2^kᵢ)`. -/
+def Domains.ofSubdomains {F : Type} [Field F] {num_vars log_order : ℕ}
+    (params : FoldingParams num_vars)
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (h : num_vars ≤ log_order) :
+    Domains F params where
+  log_order := subdomainRec_aux log_order params.num_sumcheck_rounds
+  domain := subdomainRec domain params.num_sumcheck_rounds
+  numVarsRec_le := numVarsRec_le_subdomainRec_aux h params.num_sumcheck_rounds
+
 end FoldingParams
 
 end Spec

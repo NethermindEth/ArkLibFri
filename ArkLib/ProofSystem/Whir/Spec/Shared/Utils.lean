@@ -5,6 +5,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
+public import ArkLib.Data.MvPolynomial.Multilinear
 public import ArkLib.OracleReduction.ProtocolSpec.SeqCompose
 public import Mathlib.RingTheory.Henselian
 public import Mathlib.RingTheory.RegularLocalRing.Defs
@@ -62,6 +63,83 @@ theorem simulateQ_vector_mapM_of_pure {ι : Type} {spec : OracleSpec ι} {r : Ty
   simp only [hf, List.mapM_pure, map_pure, Vector.toArray_map]
   exact congrArg pure (Array.ext' (by simp))
 
+/-- A monad morphism maps a `List.mapM` whose every step it sends to a pure value to a pure
+value. -/
+theorem list_mapM_hom_of_pure {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m]
+    [LawfulMonad n]
+    (φ : ∀ {β : Type}, m β → n β)
+    (h_pure : ∀ {β : Type} (b : β), φ (pure b : m β) = pure b)
+    (h_bind : ∀ {β γ : Type} (x : m β) (g : β → m γ), φ (x >>= g) = φ x >>= fun b ↦ φ (g b))
+    {α β : Type} (f : α → m β) (g : α → β) (hf : ∀ a, φ (f a) = pure (g a)) (l : List α) :
+    φ (l.mapM f) = pure (l.map g) := by
+  induction l with
+  | nil => simp [h_pure]
+  | cons a l ih =>
+    rw [List.mapM_cons, h_bind, hf, pure_bind, h_bind, ih, pure_bind, h_pure, List.map_cons]
+
+/-- A monad morphism maps a `Vector.mapM` whose every step it sends to a pure value to a pure
+value. -/
+theorem vector_mapM_hom_of_pure {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m]
+    [LawfulMonad n]
+    (φ : ∀ {β : Type}, m β → n β)
+    (h_pure : ∀ {β : Type} (b : β), φ (pure b : m β) = pure b)
+    (h_bind : ∀ {β γ : Type} (x : m β) (g : β → m γ), φ (x >>= g) = φ x >>= fun b ↦ φ (g b))
+    {α β : Type} {k : ℕ} (f : α → m β) (g : α → β) (hf : ∀ a, φ (f a) = pure (g a))
+    (xs : Vector α k) :
+    φ (xs.mapM f) = pure (xs.map g) := by
+  have h_map : ∀ {β γ : Type} (h : β → γ) (x : m β), φ (h <$> x) = h <$> φ x := by
+    intro β γ h x
+    rw [← bind_pure_comp, h_bind, ← bind_pure_comp]
+    simp only [h_pure]
+  apply Vector.map_toArray_inj.mp
+  rw [← h_map, Vector.toArray_mapM, Array.mapM_eq_mapM_toList, h_map,
+    list_mapM_hom_of_pure φ h_pure h_bind f g hf]
+  simp only [map_pure, Vector.toArray_map]
+  exact congrArg pure (Array.ext' (by simp))
+
+section OptionT
+
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {κ : Type} {specOut : OracleSpec.{0, 0} κ}
+
+/-- A bind whose first step simulates to a present value simulates as its continuation. -/
+theorem simulateQ_run_bind_of_pure (impl : QueryImpl spec (OracleComp specOut)) {α β : Type}
+    (x : OptionT (OracleComp spec) α) (g : α → OptionT (OracleComp spec) β) (a : α)
+    (hx : simulateQ impl x.run = pure (some a)) :
+    simulateQ impl (x >>= g).run = simulateQ impl (g a).run := by
+  rw [OptionT.run_bind, Option.elimM, simulateQ_bind, hx, pure_bind]
+  rfl
+
+/-- Simulating the run of an optional computation is a monad morphism: `pure`. -/
+theorem simulateQ_run_pure (impl : QueryImpl spec (OracleComp specOut)) {β : Type} (b : β) :
+    OptionT.mk (simulateQ impl (pure b : OptionT (OracleComp spec) β).run) = pure b := by
+  rw [OptionT.run_pure, simulateQ_pure]
+  rfl
+
+/-- Simulating the run of an optional computation is a monad morphism: `>>=`. -/
+theorem simulateQ_run_bind (impl : QueryImpl spec (OracleComp specOut)) {β γ : Type}
+    (x : OptionT (OracleComp spec) β) (g : β → OptionT (OracleComp spec) γ) :
+    OptionT.mk (simulateQ impl (x >>= g).run) =
+      OptionT.mk (simulateQ impl x.run) >>= fun b ↦ OptionT.mk (simulateQ impl (g b).run) := by
+  refine OptionT.ext ?_
+  simp only [OptionT.run_bind, OptionT.run_mk, Option.elimM, simulateQ_bind]
+  refine bind_congr fun o ↦ ?_
+  cases o <;> simp
+
+/-- A `Vector.mapM` whose every step simulates to a present value simulates to the vector of
+these values. -/
+theorem simulateQ_run_vector_mapM_of_pure (impl : QueryImpl spec (OracleComp specOut))
+    {α β : Type} {k : ℕ} (f : α → OptionT (OracleComp spec) β) (g : α → β)
+    (hf : ∀ a, simulateQ impl (f a).run = pure (some (g a))) (xs : Vector α k) :
+    simulateQ impl (xs.mapM f).run = pure (some (xs.map g)) := by
+  have h := vector_mapM_hom_of_pure
+    (m := OptionT (OracleComp spec)) (n := OptionT (OracleComp specOut))
+    (fun x ↦ OptionT.mk (simulateQ impl x.run))
+    (fun b ↦ simulateQ_run_pure impl b) (fun x g ↦ simulateQ_run_bind impl x g)
+    f g (fun a ↦ by rw [hf]; rfl) xs
+  exact congrArg OptionT.run h
+
+end OptionT
+
 section WeightPolynomialDegree
 
 open MvPolynomial
@@ -102,33 +180,6 @@ theorem degreeOf_eval₂_C_le {σ τ F : Type} [CommRing F] {n : ℕ}
     · exact Nat.le_zero.mp (by simpa [h] using hpow i)
     · exact Nat.le_zero.mp (by simpa [h] using hpow j)
 
-/-- Substituting polynomials of degree at most one in each variable, no two of which share a
-variable, into a polynomial of degree at most `n` in each variable gives a polynomial of degree
-at most `n` in each variable. -/
-theorem eval₂_C_mem_restrictDegree {σ τ F : Type} [CommRing F] {n : ℕ}
-    (p : MvPolynomial σ F) (hp : p ∈ restrictDegree σ F n)
-    (φ : σ → MvPolynomial τ F)
-    (hφ : ∀ i v, degreeOf v (φ i) ≤ 1)
-    (huniq : ∀ v i j, degreeOf v (φ i) ≠ 0 → degreeOf v (φ j) ≠ 0 → i = j) :
-    eval₂ C φ p ∈ restrictDegree τ F n := by
-  rw [mem_restrictDegree_iff_degreeOf_le]
-  exact fun v => degreeOf_eval₂_C_le p φ v (fun i => hφ i v)
-    (fun i _ => (mem_restrictDegree_iff_degreeOf_le _ _).mp hp i) (huniq v)
-
-private theorem degreeOf_eqFactor_le {n : ℕ} {F : Type} [Field F]
-    (b : F) (a v : Fin n) :
-    degreeOf v (C b * X a + (1 - C b) * (1 - X a) : MvPolynomial (Fin n) F) ≤
-      if v = a then 1 else 0 := by
-  have : (C b * X a + (1 - C b) * (1 - X a) : MvPolynomial (Fin n) F) =
-      C (2 * b - 1) * X a + C (1 - b) := by
-    simp only [map_sub, map_mul, map_one, map_ofNat]
-    ring
-  rw [this]
-  refine (degreeOf_add_le v _ _).trans ?_
-  rw [degreeOf_C, max_eq_left (Nat.zero_le _)]
-  refine (degreeOf_C_mul_le _ v _).trans ?_
-  rw [degreeOf_X]
-
 /-- `ŵ(Z, α, X)`: the weight polynomial with its first `k` variables after `Z` bound to `α`. -/
 noncomputable def foldWeight {F : Type} [Field F] {n k : ℕ}
     (ω : MvPolynomial (Fin (n + 1)) F) (α : Fin k → F) :
@@ -139,18 +190,29 @@ noncomputable def foldWeight {F : Type} [Field F] {n k : ℕ}
       else X (Fin.mk (x.val - k + 1) (by omega))))
     ω
 
-/-- The weight polynomial produced by the WHIR prover,
-`ŵ(Z, α, X) + Z · ∑ᵢ γ^(i+1) · eq(zᵢ, X)`, has the same individual degree bounds as `ŵ`. -/
-theorem whirWeightPolynomial_mem_restrictDegree {F : Type} [Field F]
-    {n k q degZ degX : ℕ} [NeZero degZ] [NeZero degX]
+/-- `ŵ(Z, α, X)` with no `α` is `ŵ`. -/
+theorem foldWeight_elim0 {F : Type} [Field F] {m : ℕ} (w : MvPolynomial (Fin (m + 1)) F) :
+    foldWeight w (Fin.elim0 : Fin 0 → F) = w := by
+  unfold foldWeight
+  have h : (Fin.cases (X 0) (fun (x : Fin m) => if h : x.val < 0
+      then C ((Fin.elim0 : Fin 0 → F) ⟨x.val, h⟩)
+      else X (Fin.mk (x.val - 0 + 1) (by omega))) :
+      Fin (m + 1) → MvPolynomial (Fin (m - 0 + 1)) F) = X := by
+    funext i
+    refine Fin.cases rfl (fun x ↦ ?_) i
+    simp only [Fin.cases_succ, Nat.not_lt_zero, dite_false]
+    rfl
+  rw [h]
+  exact eval₂_eta w
+
+/-- `ŵ(Z, α, X)` has the same individual degree bounds as `ŵ`. -/
+theorem foldWeight_degreeOf_le {F : Type} [Field F]
+    {n k degZ degX : ℕ}
     {ω : MvPolynomial (Fin (n + 1)) F}
     (hω : degreeOf 0 ω ≤ degZ ∧ ∀ i : Fin n, degreeOf i.succ ω ≤ degX)
-    (α : Fin k → F) (zs : Fin (q + 1) → Fin (n - k) → F) (γ : F) :
-    letI p : MvPolynomial (Fin (n - k + 1)) F :=
-      foldWeight ω α +
-      X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) *
-        ∏ j : Fin (n - k), (C (zs i j) * X j.succ + (1 - C (zs i j)) * (1 - X j.succ))
-    degreeOf 0 p ≤ degZ ∧ ∀ i : Fin (n - k), degreeOf i.succ p ≤ degX := by
+    (α : Fin k → F) :
+    degreeOf 0 (foldWeight ω α) ≤ degZ ∧
+      ∀ i : Fin (n - k), degreeOf i.succ (foldWeight ω α) ≤ degX := by
   have hφ : ∀ (i : Fin (n + 1)) (v : Fin (n - k + 1)),
       degreeOf v ((Fin.cases (X 0) (fun (x : Fin n) => if h : x.val < k
           then C (α ⟨x.val, h⟩)
@@ -196,73 +258,53 @@ theorem whirWeightPolynomial_mem_restrictDegree {F : Type} [Field F]
     · obtain ⟨hi1, hi2⟩ := key i v hi
       obtain ⟨hj1, hj2⟩ := key j v hj
       ext; omega
+  exact ⟨by simpa using hA 0, fun i => by simpa [Fin.succ_ne_zero] using hA i.succ⟩
+
+/-- The weight polynomial produced by the WHIR prover, `ŵ + Z · ∑ᵢ γ^(i+1) · eq(zᵢ, X)`, has the
+same individual degree bounds as `ŵ`. -/
+theorem whirWeightPolynomial_mem_restrictDegree {F : Type} [Field F]
+    {n q degZ degX : ℕ} [NeZero degZ] [NeZero degX]
+    {ω : MvPolynomial (Fin (n + 1)) F}
+    (hω : degreeOf 0 ω ≤ degZ ∧ ∀ i : Fin n, degreeOf i.succ ω ≤ degX)
+    (zs : Fin (q + 1) → Fin n → F) (γ : F) :
+    letI p : MvPolynomial (Fin (n + 1)) F :=
+      ω + X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) * rename Fin.succ (eqPolynomial (zs i))
+    degreeOf 0 p ≤ degZ ∧ ∀ i : Fin n, degreeOf i.succ p ≤ degX := by
+  have hA : ∀ v, degreeOf v ω ≤ if v = 0 then degZ else degX := fun v ↦ by
+    refine Fin.cases ?_ (fun i ↦ ?_) v
+    · simpa using hω.1
+    · simpa [Fin.succ_ne_zero] using hω.2 i
   have hB : ∀ v, degreeOf v (X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) *
-        ∏ j : Fin (n - k), (C (zs i j) * X j.succ + (1 - C (zs i j)) * (1 - X j.succ)) :
-      MvPolynomial (Fin (n - k + 1)) F) ≤ 1 := by
+        rename Fin.succ (eqPolynomial (zs i)) : MvPolynomial (Fin (n + 1)) F) ≤ 1 := by
+    classical
     intro v
-    have heq : ∀ i, degreeOf v (∏ j : Fin (n - k),
-        (C (zs i j) * X j.succ + (1 - C (zs i j)) * (1 - X j.succ) :
-          MvPolynomial (Fin (n - k + 1)) F)) ≤ if v = 0 then 0 else 1 := by
+    have heq : ∀ i, degreeOf v (rename Fin.succ (eqPolynomial (zs i)) :
+        MvPolynomial (Fin (n + 1)) F) ≤ if v = 0 then 0 else 1 := by
       intro i
-      split_ifs with hv
-      · refine (degreeOf_prod_le v _ _).trans (le_of_eq (Finset.sum_eq_zero fun j _ => ?_))
-        have := degreeOf_eqFactor_le (zs i j) j.succ v
-        have hne : v ≠ j.succ := by rw [hv]; exact (Fin.succ_ne_zero j).symm
-        simp only [hne, ↓reduceIte] at this
-        omega
-      · refine degreeOf_prod_le_of_unique v _ _ (fun j _ => ?_) (fun j _ j' _ h h' => ?_)
-        · exact (degreeOf_eqFactor_le _ _ v).trans (by split <;> omega)
-        · have a := degreeOf_eqFactor_le (zs i j) j.succ v
-          have b := degreeOf_eqFactor_le (zs i j') j'.succ v
-          split_ifs at a b with ha hb <;> try omega
-          exact Fin.succ_injective _ (ha.symm.trans hb)
+      refine Fin.cases ?_ (fun j => ?_) v
+      · rw [ite_eq_left rfl, Nat.le_zero, degreeOf_def]
+        refine Multiset.count_eq_zero_of_notMem fun h => ?_
+        obtain ⟨j, -, hj⟩ := Multiset.mem_map.mp (degrees_rename _ _ h)
+        exact Fin.succ_ne_zero j hj
+      · rw [ite_eq_right (Fin.succ_ne_zero j), degreeOf_rename_of_injective (Fin.succ_injective _)]
+        exact (mem_restrictDegree_iff_degreeOf_le _ _).mp
+          (eqPolynomial_mem_restrictDegree (zs i)) j
     have hsum : degreeOf v (∑ i : Fin (q + 1), C γ ^ (i.val + 1) *
-        ∏ j : Fin (n - k), (C (zs i j) * X j.succ + (1 - C (zs i j)) * (1 - X j.succ) :
-          MvPolynomial (Fin (n - k + 1)) F)) ≤ if v = 0 then 0 else 1 := by
+        rename Fin.succ (eqPolynomial (zs i)) : MvPolynomial (Fin (n + 1)) F) ≤
+        if v = 0 then 0 else 1 := by
       refine (degreeOf_sum_le v _ _).trans (Finset.sup_le fun i _ => ?_)
       rw [← C_pow]
       exact (degreeOf_C_mul_le _ v _).trans (heq i)
     refine (degreeOf_mul_le v _ _).trans ?_
     rw [degreeOf_X]
     split_ifs at hsum ⊢ <;> omega
-  have h : ∀ v, degreeOf v (foldWeight ω α +
-      X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) *
-        ∏ j : Fin (n - k), (C (zs i j) * X j.succ + (1 - C (zs i j)) * (1 - X j.succ))) ≤
+  have h : ∀ v, degreeOf v (ω +
+      X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) * rename Fin.succ (eqPolynomial (zs i))) ≤
       if v = 0 then degZ else degX := fun v =>
     (degreeOf_add_le v _ _).trans (max_le (hA v) ((hB v).trans (by split <;> exact NeZero.one_le)))
   exact ⟨by simpa using h 0, fun i => by simpa [Fin.succ_ne_zero] using h i.succ⟩
 
 end WeightPolynomialDegree
-
-open MvPolynomial in
-theorem eval₂_vappend_C_X_mem_restrictDegree_one {F : Type} [Field F] {n k m : ℕ}
-    (h : n = k + m) (c : Fin k → MvPolynomial (Fin m) F) (hc : ∀ i, ∃ a, c i = C a)
-    (p : MvPolynomial (Fin n) F) (hp : p ∈ restrictDegree (Fin n) F 1) :
-    eval₂ C (fun i => Fin.vappend c (fun j : Fin m => MvPolynomial.X j) (Fin.cast h i)) p
-      ∈ restrictDegree (Fin m) F 1 := by
-  have key : ∀ (v : Fin m) (j : Fin (k + m)),
-      degreeOf v (Fin.vappend c (fun j : Fin m => MvPolynomial.X j) j) ≠ 0 →
-        j = Fin.natAdd k v := by
-    intro v j hj
-    induction j using Fin.addCases with
-    | left j =>
-      obtain ⟨a, ha⟩ := hc j
-      simp [ha] at hj
-    | right j =>
-      simp only [Fin.vappend_right, degreeOf_X] at hj
-      split_ifs at hj with hvj
-      · rw [hvj]
-      · exact absurd rfl hj
-  refine eval₂_C_mem_restrictDegree p hp _ (fun i v => ?_) (fun v i j hi hj => ?_)
-  · generalize Fin.cast h i = j
-    induction j using Fin.addCases with
-    | left j =>
-      obtain ⟨a, ha⟩ := hc j
-      simp [ha]
-    | right j =>
-      simp only [Fin.vappend_right, degreeOf_X]
-      split <;> omega
-  · exact Fin.cast_injective h ((key v _ hi).trans (key v _ hj).symm)
 
 end Whir.Spec.Utils
 

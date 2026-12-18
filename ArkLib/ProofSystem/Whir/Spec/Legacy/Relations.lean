@@ -34,7 +34,7 @@ def relationPre
         WitnessPreSumcheck F num_vars
       ) :=
   { ⟨⟨statement, oracleStatement⟩, _⟩ |
-    δᵣ(OracleStatement.codewordWord domain (oracleStatement .CodeWord), code domain statement) ≤ δ }
+    δᵣ(oracleStatement .CodeWord, code domain statement) ≤ δ }
 
 
 def relationMid
@@ -55,7 +55,7 @@ def relationMid
     δᵣ(
       ProximityGap.iteratedFoldWord
         domain
-        (OracleStatement.codewordWord domain (oracleStatement .CodeWord))
+        (oracleStatement .CodeWord)
         num_sumcheck_rounds
         sumcheckStatement.challenges,
       ReedSolomon.constrainedCode
@@ -66,32 +66,32 @@ def relationMid
     ) ≤ δ }
 
 def relationRound
-    (domain : Domain.SmoothCosetFftDomain log_order F)
     (params : FoldingParams num_vars)
+    (domains : Domains F params)
     (δ : ℕ → ℝ≥0)
     (round : Fin (params.num_whir_rounds + 1)) :
     Set
       (
         (
           StatementRound F num_vars degZ degX params.num_sumcheck_rounds round ×
-          ∀ i, OracleStatementRound domain params.num_sumcheck_rounds round i
+          ∀ i, OracleStatementRound domains round i
         ) ×
         WitnessRound F num_vars params.num_sumcheck_rounds round
       ) :=
   relationPre
-    (subdomainRec domain params.num_sumcheck_rounds round)
+    (domains.domain round)
     (numVarsRec num_vars params.num_sumcheck_rounds round)
     (δ round)
 
 def relationLastRound
-    (domain : Domain.SmoothCosetFftDomain log_order F)
     (params : FoldingParams num_vars)
+    (domains : Domains F params)
     (δ : ℕ → ℝ≥0) :
     letI round := params.num_whir_rounds
     letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds round
     letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
       ⟨params.num_sumcheck_rounds round, params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
-    letI domainRound := subdomainRec domain params.num_sumcheck_rounds round
+    letI domainRound := domains.domain round
     Set
       (
         (
@@ -102,7 +102,7 @@ def relationLastRound
         WitnessPreSumcheck F remaining_vars
       ) :=
   relationMid
-    (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+    (domains.domain params.num_whir_rounds)
     (numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds)
     ⟨
       params.num_sumcheck_rounds params.num_whir_rounds,
@@ -112,13 +112,13 @@ def relationLastRound
 
 /-- The output relation of the final step: the final verifier accepted. -/
 def relationFinal
-    (domain : Domain.SmoothCosetFftDomain log_order F)
-    (params : FoldingParams num_vars) :
+    (params : FoldingParams num_vars)
+    (domains : Domains F params) :
     letI round := params.num_whir_rounds
     letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds round
     letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
       ⟨params.num_sumcheck_rounds round, params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
-    letI domainRound := subdomainRec domain params.num_sumcheck_rounds round
+    letI domainRound := domains.domain round
     Set
       (
         (

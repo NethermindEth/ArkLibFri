@@ -47,11 +47,11 @@ abbrev OracleIdxPre.CodeWord : OracleIdxPre := 0
 def OracleStatementPre
     {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
-  (domain : Domain.SmoothCosetFftDomain log_order F)
+  (_domain : Domain.SmoothCosetFftDomain log_order F)
   (idx : OracleIdxPre) :
   Type :=
   match idx with
-  | .CodeWord => domain.toFinset → F
+  | .CodeWord => Fin (2 ^ log_order) → F
 
 open MvPolynomial in
 instance oracleInterfacePre
@@ -61,10 +61,10 @@ instance oracleInterfacePre
   (idx : OracleIdxPre) :
   OracleInterface (OracleStatementPre domain idx) where
   Query := match idx with
-      | .CodeWord => domain.toFinset
+      | .CodeWord => Fin (2 ^ log_order)
   spec := fun _ => F
   answer := match idx with
-    | .CodeWord => fun (codeword : domain.toFinset → F) (point : domain.toFinset) => codeword point
+    | .CodeWord => fun (codeword : Fin (2 ^ log_order) → F) (i : Fin (2 ^ log_order)) => codeword i
 
 end OraclesPre
 

@@ -28,6 +28,8 @@ The statement is like this to ensure good defeq behaviour and typeclass inferenc
 -/
 abbrev pSpecDefeqViable
   (domain : Domain.SmoothCosetFftDomain log_order F)
+  {log_order' : ℕ}
+  (domain' : Domain.SmoothCosetFftDomain log_order' F)
   (num_vars degZ degX : ℕ)
   (num_sumcheck_rounds : ℕ → ℕ)
   (num_queries : ℕ)
@@ -36,7 +38,7 @@ abbrev pSpecDefeqViable
   letI numVarsRound := numVarsRec num_vars num_sumcheck_rounds round
   let r : Fin (numVarsRound + 1) := ⟨num_sumcheck_rounds round, h⟩
   Sumcheck.Spec.pSpec F (deg := degZ + degX) r ++ₚ
-  foldPSpec (subdomainRec domain num_sumcheck_rounds round) r num_queries
+  foldPSpec domain domain' r num_queries
 
 end RecSpec
 

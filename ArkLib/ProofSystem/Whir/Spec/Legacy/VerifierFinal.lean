@@ -8,6 +8,7 @@ module
 public import ArkLib.ProofSystem.Whir.Spec.Shared.FoldingParams
 public import ArkLib.ProofSystem.Whir.Spec.Legacy.PSpec
 public import ArkLib.ProofSystem.Whir.Spec.Shared.Folding
+public import ArkLib.ProofSystem.Whir.Spec.Shared.Transition
 
 /-! # WHIR: verifier of the final step -/
 
@@ -22,17 +23,16 @@ open MvPolynomial in
 noncomputable def verifierFinal
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {OSpecIdx : Type}
-  {log_order : ℕ}
   {num_vars degZ degX : ℕ}
   (oSpec : OracleSpec OSpecIdx)
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars) :
+  (params : FoldingParams num_vars)
+  (domains : Domains F params) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
     ⟨params.num_sumcheck_rounds params.num_whir_rounds,
       params.num_sumcheck_rounds_lt (round := lastRound)⟩
-  letI domainRound := (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+  letI domainRound := (domains.domain params.num_whir_rounds)
   letI whirStatement := StatementRound F num_vars degZ degX params.num_sumcheck_rounds lastRound
   letI sumcheckStatement := Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds
   OracleVerifier
@@ -57,27 +57,21 @@ noncomputable def verifierFinal
       (Sum.inr (Sum.inr ⟨⟨0, rfl⟩, ()⟩))
       (fun x => do return (.some x))
     let rs := challenges ⟨1, rfl⟩
-    let ω := subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds
+    let ω := domains.domain params.num_whir_rounds
     let gs : Vector F (params.num_queries params.num_whir_rounds) ←
       (Vector.finRange (params.num_queries params.num_whir_rounds)).mapM (fun ℓ =>
         foldAtPointRec
           ω
           (fun i => OptionT.mk (OracleComp.queryBind
-            (Sum.inr (Sum.inl ⟨.CodeWord, ⟨ω i, Domain.CosetFftDomain.mem_toFinset_self⟩⟩))
+            (Sum.inr (Sum.inl ⟨.CodeWord, i⟩))
             (fun y => pure (some y))))
-          αs (rs ℓ))
-    -- Decision phase - 3) a)
-    guard (∀ ℓ : Fin (params.num_queries params.num_whir_rounds),
-      f_hat_M.val.eval (fun j => (ω.subdomain k (rs ℓ)) ^ (2 ^ j.val)) = gs.get ℓ)
-    let w_hat_sum : F := ∑ b : Fin (remaining_vars - k) → Fin 2,
-      let b : Fin (remaining_vars - k) → F := fun j => ((b j).val : F)
-      s.1.weightPolynomial.val.eval
-        (Fin.cases (f_hat_M.val.eval b) (fun v : Fin remaining_vars =>
-          if h : v.val < k
-          then αs ⟨v.val, h⟩
-          else b ⟨v.val - k, by omega⟩))
-    -- Decision phase - 3) c)
-    guard (w_hat_sum = s.2.target)
+          αs
+          (Nat.lt_succ_iff.mp
+            ((params.num_sumcheck_rounds_lt (round := Fin.last _)).trans_le
+              (Nat.succ_le_succ (domains.numVarsRec_le _))))
+          (rs ℓ))
+    -- Decision phase - 3) a) and 3) c)
+    guard (finalCheck (ω.subdomain k) (s.1.weightPolynomial.fold αs) s.2.target f_hat_M rs gs.get)
     return s
   outputOracle := Sum.inl {
     embed := ⟨Sum.inl, Sum.inl_injective⟩

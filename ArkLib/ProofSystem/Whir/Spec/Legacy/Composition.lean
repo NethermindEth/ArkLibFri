@@ -23,15 +23,17 @@ instance
   {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
+  {log_order' : ℕ}
+  (domain' : Domain.SmoothCosetFftDomain log_order' F)
   (num_vars degZ degX : ℕ)
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (num_queries : ℕ)
   (i :
     (Sumcheck.Spec.pSpec F (degZ + degX) ↑num_sumcheck_rounds ++ₚ
-      foldPSpec domain num_sumcheck_rounds num_queries).MessageIdx) :
+      foldPSpec domain domain' num_sumcheck_rounds num_queries).MessageIdx) :
   OracleInterface
     ((Sumcheck.Spec.pSpec F (degZ + degX) ↑num_sumcheck_rounds ++ₚ
-      foldPSpec domain num_sumcheck_rounds num_queries).Message
+      foldPSpec domain domain' num_sumcheck_rounds num_queries).Message
     i) :=
   ProtocolSpec.instOracleInterfaceMessageAppend i
 
@@ -40,10 +42,13 @@ noncomputable def foldReduction
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
+  {log_order' : ℕ}
+  (domain' : Domain.SmoothCosetFftDomain log_order' F)
   (num_vars : ℕ)
   {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
   (num_sumcheck_rounds : Fin (num_vars + 1))
-  (num_queries : ℕ) :
+  (num_queries : ℕ)
+  (h_domain : num_vars ≤ log_order) :
   OracleReduction
     oSpec
     (StmtIn := (Statement F num_vars degZ degX) ×
@@ -52,38 +57,41 @@ noncomputable def foldReduction
     (OStmtIn := (OracleStatementPre domain))
     (WitIn := WitnessPreSumcheck F num_vars)
     (StmtOut := (Statement F (num_vars - num_sumcheck_rounds) degZ degX))
-    (OStmtOut := (OracleStatementPre (domain.subdomain num_sumcheck_rounds)))
+    (OStmtOut := (OracleStatementPre domain'))
     (WitOut := WitnessPreSumcheck F (num_vars - num_sumcheck_rounds))
-    (pSpec := foldPSpec domain num_sumcheck_rounds num_queries)
+    (pSpec := foldPSpec domain domain' num_sumcheck_rounds num_queries)
 where
-  prover := foldProver oSpec domain num_vars num_sumcheck_rounds num_queries
+  prover := foldProver oSpec domain domain' num_vars num_sumcheck_rounds num_queries
   verifier :=
-    foldVerifier oSpec domain num_vars num_sumcheck_rounds num_queries
+    foldVerifier oSpec domain domain' num_vars num_sumcheck_rounds num_queries h_domain
 
 noncomputable def oracleReduction
   {ι : Type} (oSpec : OracleSpec ι)
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
+  {log_order' : ℕ}
+  (domain' : Domain.SmoothCosetFftDomain log_order' F)
   (num_vars : ℕ)
   {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
   (num_sumcheck_rounds : Fin (num_vars + 1))
-  (num_queries : ℕ) :
+  (num_queries : ℕ)
+  (h_domain : num_vars ≤ log_order) :
   OracleReduction
     oSpec
     (StmtIn := Statement F num_vars degZ degX)
     (OStmtIn := OracleStatementPre domain)
     (WitIn := WitnessPreSumcheck F num_vars)
     (StmtOut := Statement F (num_vars - num_sumcheck_rounds) degZ degX)
-    (OStmtOut := OracleStatementPre (domain.subdomain num_sumcheck_rounds))
+    (OStmtOut := OracleStatementPre domain')
     (WitOut := WitnessPreSumcheck F (num_vars - num_sumcheck_rounds))
     (pSpec :=
       Sumcheck.Spec.pSpec F (deg := degZ + degX) num_sumcheck_rounds ++ₚ
-      foldPSpec domain num_sumcheck_rounds num_queries
+      foldPSpec domain domain' num_sumcheck_rounds num_queries
     ) :=
   OracleReduction.append
   (sumcheckReduction oSpec domain num_vars num_sumcheck_rounds)
-  (foldReduction oSpec domain num_vars num_sumcheck_rounds num_queries)
+  (foldReduction oSpec domain domain' num_vars num_sumcheck_rounds num_queries h_domain)
 
 end Spec
 

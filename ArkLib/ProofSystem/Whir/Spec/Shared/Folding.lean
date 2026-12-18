@@ -24,13 +24,14 @@ variable {F : Type} [Field F]
 
 def foldAtPoint
     (domain : Domain.SmoothCosetFftDomain log_order F)
+  (h : log_order ≠ 0)
   (f : Fin (2 ^ log_order) → m F)
   (α : F)
   (j : Fin (2 ^ (log_order - 1))) :
   m F := do
   let i     : Fin (2 ^ log_order) := j.castLE (Nat.pow_le_pow_right (by norm_num) (Nat.sub_le _ _))
   let half  : Fin (2 ^ log_order) :=
-    ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
+    ⟨2 ^ (log_order - 1), Nat.pow_lt_pow_right (by norm_num) (by omega)⟩
   let x     : F := domain i
   let fx    : F ← f i
   let fmx : F ← f (i + half)
@@ -43,13 +44,12 @@ lemma apply_add_half_eq_neg
     (domain : Domain.SmoothCosetFftDomain log_order F)
   (h : log_order ≠ 0)
   (i : Fin (2 ^ log_order)) :
-  domain (i + ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩) =
+  domain (i + ⟨2 ^ (log_order - 1), Nat.pow_lt_pow_right (by norm_num) (by omega)⟩) =
     -domain i := by
   open Domain in
   set half : Fin (2 ^ log_order) :=
-    ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
-  have h_val : half.val = 2 ^ (log_order - 1) :=
-    Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by norm_num) (by omega))
+    ⟨2 ^ (log_order - 1), Nat.pow_lt_pow_right (by norm_num) (by omega)⟩
+  have h_val : half.val = 2 ^ (log_order - 1) := rfl
   have h_add : half + half = 0 := by
     ext
     simp only [Fin.val_add, h_val]
@@ -75,7 +75,7 @@ lemma foldAtPoint_eq_foldWord [DecidableEq F]
     (h : log_order ≠ 0)
     (f : Fin (2 ^ log_order) → F)
     (α : F) :
-    foldAtPoint (m := Id) domain f α = ProximityGap.foldWord domain f 1 α := by
+    foldAtPoint (m := Id) domain h f α = ProximityGap.foldWord domain f 1 α := by
   open Domain in
   have : NeZero log_order := ⟨h⟩
   funext j
@@ -83,8 +83,8 @@ lemma foldAtPoint_eq_foldWord [DecidableEq F]
   set i : Fin (2 ^ log_order) :=
     j.castLE (Nat.pow_le_pow_right (by norm_num) (Nat.sub_le _ _))
   set half : Fin (2 ^ log_order) :=
-    ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
-  have h_fold : foldAtPoint (m := Id) domain f α j =
+    ⟨2 ^ (log_order - 1), Nat.pow_lt_pow_right (by norm_num) (by omega)⟩
+  have h_fold : foldAtPoint (m := Id) domain h f α j =
       (f i + f (i + half)) / 2 + α * ((f i - f (i + half)) / (2 * domain i)) := rfl
   rw [h_fold]
   have h_neg : domain (i + half) = -domain i := apply_add_half_eq_neg domain h i
@@ -111,14 +111,16 @@ def foldAtPointRec
     (domain : Domain.SmoothCosetFftDomain log_order F)
   (f : Fin (2 ^ log_order) → m F)
   {k : ℕ}
-  (α : Fin k → F) :
+  (α : Fin k → F)
+  (h : k ≤ log_order) :
   Fin (2 ^ (log_order - k)) → m F :=
   match k with
   | 0 => f
   | k + 1 => fun j ↦
     foldAtPoint
       (domain.subdomain k)
-      (foldAtPointRec domain f (Fin.init α))
+      (by omega)
+      (foldAtPointRec domain f (Fin.init α) (by omega))
       (α (Fin.last k))
       (j.cast (by rw [Nat.sub_sub]))
 
@@ -129,16 +131,151 @@ theorem foldAtPointRec_eq_iteratedFoldWord [DecidableEq F]
     {k : ℕ}
     (α : Fin k → F)
     (hk : k ≤ log_order) :
-    foldAtPointRec (m := Id) domain f α = ProximityGap.iteratedFoldWord domain f k α := by
+    foldAtPointRec (m := Id) domain f α hk = ProximityGap.iteratedFoldWord domain f k α := by
   induction k with
   | zero => rfl
   | succ k ih =>
     rw [ProximityGap.iteratedFoldWord_succ]
     funext j
-    change foldAtPoint (m := Id) (domain.subdomain k)
-      (foldAtPointRec (m := Id) domain f (Fin.init α)) (α (Fin.last k)) (j.cast _) = _
+    change foldAtPoint (m := Id) (domain.subdomain k) (by omega)
+      (foldAtPointRec (m := Id) domain f (Fin.init α) (by omega)) (α (Fin.last k)) (j.cast _) = _
     rw [ih (Fin.init α) (by omega), foldAtPoint_eq_foldWord _ (by omega)]
     rfl
+
+/-- The run of `foldAtPoint` under a monad morphism `φ` that sends every read to a pure value is
+the pure fold. -/
+theorem foldAtPoint_hom
+    {n : Type → Type*} [Monad n] [LawfulMonad n]
+    (φ : ∀ {β : Type}, m β → n β)
+    (h_pure : ∀ {β : Type} (b : β), φ (pure b : m β) = pure b)
+    (h_bind : ∀ {β γ : Type} (x : m β) (g : β → m γ), φ (x >>= g) = φ x >>= fun b ↦ φ (g b))
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (h : log_order ≠ 0)
+    (f : Fin (2 ^ log_order) → m F)
+    (w : Fin (2 ^ log_order) → F)
+    (h_f : ∀ i, φ (f i) = pure (w i))
+    (α : F)
+    (j : Fin (2 ^ (log_order - 1))) :
+    φ (foldAtPoint domain h f α j) = pure (foldAtPoint (m := Id) domain h w α j) := by
+  simp only [foldAtPoint, h_bind, h_f, h_pure, pure_bind]
+  rfl
+
+/-- The run of `foldAtPointRec` under a monad morphism `φ` that sends every read to a pure value
+is the pure fold. -/
+theorem foldAtPointRec_hom
+    {n : Type → Type*} [Monad n] [LawfulMonad n]
+    (φ : ∀ {β : Type}, m β → n β)
+    (h_pure : ∀ {β : Type} (b : β), φ (pure b : m β) = pure b)
+    (h_bind : ∀ {β γ : Type} (x : m β) (g : β → m γ), φ (x >>= g) = φ x >>= fun b ↦ φ (g b))
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (f : Fin (2 ^ log_order) → m F)
+    (w : Fin (2 ^ log_order) → F)
+    (h_f : ∀ i, φ (f i) = pure (w i))
+    {k : ℕ}
+    (α : Fin k → F)
+    (h : k ≤ log_order)
+    (j : Fin (2 ^ (log_order - k))) :
+    φ (foldAtPointRec domain f α h j) = pure (foldAtPointRec (m := Id) domain w α h j) := by
+  induction k with
+  | zero => exact h_f j
+  | succ k ih =>
+    exact foldAtPoint_hom φ h_pure h_bind (domain.subdomain k) (by omega) _ _
+      (fun i ↦ ih (Fin.init α) (by omega) i) _ _
+
+/-- The oracle run of `foldAtPointRec` returns the pure fold of the word the oracle answers
+with. -/
+theorem simulateQ_foldAtPointRec
+    {ι : Type} {spec : OracleSpec ι}
+    {n : Type → Type*} [Monad n] [LawfulMonad n]
+    (impl : QueryImpl spec n)
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (f : Fin (2 ^ log_order) → OracleComp spec F)
+    (w : Fin (2 ^ log_order) → F)
+    (h_f : ∀ i, simulateQ impl (f i) = pure (w i))
+    {k : ℕ}
+    (α : Fin k → F)
+    (h : k ≤ log_order)
+    (j : Fin (2 ^ (log_order - k))) :
+    simulateQ impl (foldAtPointRec domain f α h j) =
+      pure (foldAtPointRec (m := Id) domain w α h j) :=
+  foldAtPointRec_hom (fun x ↦ simulateQ impl x) (fun b ↦ simulateQ_pure impl b)
+    (fun x g ↦ simulateQ_bind impl x g) domain f w h_f α h j
+
+/-- The indices of `L` that `foldAtPointRec` reads for the index `j` of `L^(2^k)`, in the order
+it reads them. -/
+def foldIndices :
+    (k : ℕ) → k ≤ log_order → Fin (2 ^ (log_order - k)) → List (Fin (2 ^ log_order))
+  | 0, _, j => [j]
+  | k + 1, h, j =>
+    let i : Fin (2 ^ (log_order - k)) :=
+      (j.cast (show 2 ^ (log_order - (k + 1)) = 2 ^ (log_order - k - 1) by rw [Nat.sub_sub])).castLE
+        (Nat.pow_le_pow_right (by norm_num) (Nat.sub_le _ _))
+    let half : Fin (2 ^ (log_order - k)) :=
+      ⟨2 ^ (log_order - k - 1), Nat.pow_lt_pow_right (by norm_num) (by omega)⟩
+    foldIndices k (by omega) i ++ foldIndices k (by omega) (i + half)
+
+/-- `foldAtPointRec` reads the word exactly at `foldIndices`, in this order. -/
+theorem foldAtPointRec_reads
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (w : Fin (2 ^ log_order) → F)
+    {k : ℕ}
+    (α : Fin k → F)
+    (h : k ≤ log_order)
+    (j : Fin (2 ^ (log_order - k)))
+    (l : List (Fin (2 ^ log_order))) :
+    (foldAtPointRec (m := StateM (List (Fin (2 ^ log_order)))) domain
+      (fun i ↦ modifyGet fun l ↦ (w i, l ++ [i])) α h j).run l =
+      (foldAtPointRec (m := Id) domain w α h j, l ++ foldIndices k h j) := by
+  induction k generalizing l with
+  | zero => rfl
+  | succ k ih =>
+    change (foldAtPoint (m := StateM _) (domain.subdomain k) (by omega)
+      (foldAtPointRec (m := StateM _) domain _ (Fin.init α) (by omega)) (α (Fin.last k))
+      (j.cast _)).run l = _
+    simp only [foldAtPoint, StateT.run_bind, ih, StateT.run_pure]
+    exact Prod.ext rfl (List.append_assoc _ _ _)
+
+/-- `foldAtPointRec` reads `2 ^ k` points. -/
+theorem length_foldIndices :
+    (k : ℕ) → (h : k ≤ log_order) → (j : Fin (2 ^ (log_order - k))) →
+      (foldIndices k h j).length = 2 ^ k
+  | 0, _, _ => rfl
+  | k + 1, h, j => by
+    rw [foldIndices, List.length_append, length_foldIndices k, length_foldIndices k]
+    ring
+
+/-- `foldAtPointRec` reads the block over `j`: the indices congruent to `j` modulo the size of
+`L^(2^k)`, which are the points of `L` whose `2 ^ k`-th power is the `j`-th point of `L^(2^k)`. -/
+theorem mem_foldIndices :
+    (k : ℕ) → (h : k ≤ log_order) → (j : Fin (2 ^ (log_order - k))) →
+      (x : Fin (2 ^ log_order)) →
+      (x ∈ foldIndices k h j ↔ x.val % 2 ^ (log_order - k) = j.val)
+  | 0, _, j, x => by
+    simp only [foldIndices, List.mem_singleton, Nat.sub_zero, Nat.mod_eq_of_lt x.isLt]
+    exact Fin.ext_iff
+  | k + 1, h, j, x => by
+    have h_pow : 2 ^ (log_order - k) = 2 * 2 ^ (log_order - (k + 1)) := by
+      rw [← pow_succ', show log_order - (k + 1) + 1 = log_order - k by omega]
+    have h_j := j.isLt
+    have h_mod : x.val % 2 ^ (log_order - k) % 2 ^ (log_order - (k + 1)) =
+        x.val % 2 ^ (log_order - (k + 1)) :=
+      Nat.mod_mod_of_dvd _ ⟨2, by rw [h_pow, mul_comm]⟩
+    have h_lt := Nat.mod_lt x.val (Nat.two_pow_pos (log_order - k))
+    have h_half : (j.val + 2 ^ (log_order - (k + 1))) % 2 ^ (log_order - k) =
+        j.val + 2 ^ (log_order - (k + 1)) := Nat.mod_eq_of_lt (by omega)
+    rw [foldIndices, List.mem_append, mem_foldIndices k, mem_foldIndices k]
+    simp only [Fin.val_add, Fin.val_castLE, Fin.val_cast,
+      show log_order - k - 1 = log_order - (k + 1) by omega, h_half]
+    rw [← h_mod]
+    constructor
+    · rintro (h_x | h_x)
+      · rw [h_x, Nat.mod_eq_of_lt h_j]
+      · rw [h_x, Nat.add_mod_right, Nat.mod_eq_of_lt h_j]
+    · intro h_x
+      by_cases h_r : x.val % 2 ^ (log_order - k) < 2 ^ (log_order - (k + 1))
+      · exact Or.inl (by rwa [Nat.mod_eq_of_lt h_r] at h_x)
+      · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)] at h_x
+        exact Or.inr (by omega)
 
 end Fold
 
