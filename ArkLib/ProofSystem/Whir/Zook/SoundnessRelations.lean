@@ -99,20 +99,6 @@ theorem Enc_C_flat_apply :
 
 end
 
-/-
-def relationPre
-    (domain : Domain.SmoothCosetFftDomain log_order F)
-    (num_vars : ℕ)
-    (δ : ℝ≥0) :
-    Set
-      (
-        (Statement F num_vars degZ degX × ∀ i, OracleStatementPre domain i) ×
-        WitnessPreSumcheck F num_vars
-      ) :=
-  { ⟨⟨statement, oracleStatement⟩, _⟩ |
-    δᵣ(OracleStatement.codewordWord domain (oracleStatement .CodeWord), code domain statement) ≤ δ }
--/
-
 /--
 `def relationPre`
 `    (domain : Domain.SmoothCosetFftDomain log_order F)`
