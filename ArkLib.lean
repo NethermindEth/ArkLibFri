@@ -1442,6 +1442,24 @@ public import ArkLib.ProofSystem.Whir.Spec.Shared.SumcheckRound
 public import ArkLib.ProofSystem.Whir.Spec.Shared.Transition
 public import ArkLib.ProofSystem.Whir.Spec.Shared.Utils
 public import ArkLib.ProofSystem.Whir.Weight
+public import ArkLib.ProofSystem.Zook.Defs
+public import ArkLib.ProofSystem.Zook.Interaction.Base
+public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitch
+public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitchSoundness
+public import ArkLib.ProofSystem.Zook.Interaction.Completeness
+public import ArkLib.ProofSystem.Zook.Interaction.Protocol
+public import ArkLib.ProofSystem.Zook.Interaction.Stage
+public import ArkLib.ProofSystem.Zook.Interaction.Sumcheck
+public import ArkLib.ProofSystem.Zook.Interaction.SumcheckSoundness
+public import ArkLib.ProofSystem.Zook.Shared.Base
+public import ArkLib.ProofSystem.Zook.Shared.Bounds
+public import ArkLib.ProofSystem.Zook.Shared.CodeSwitch
+public import ArkLib.ProofSystem.Zook.Shared.CodeSwitchBounds
+public import ArkLib.ProofSystem.Zook.Shared.Fold
+public import ArkLib.ProofSystem.Zook.Shared.PolyFun
+public import ArkLib.ProofSystem.Zook.Shared.Polynomial
+public import ArkLib.ProofSystem.Zook.Shared.RoundCore
+public import ArkLib.ProofSystem.Zook.SoundnessRelations
 public import ArkLib.Relation.Basic
 public import ArkLib.Relation.OracleBundle
 public import ArkLib.Relation.OracleInterface
@@ -1627,8 +1645,6 @@ public import ArkLib.ToMathlib.Set.Finite
 public import ArkLib.ToVCVio.AcceptedScan
 public import ArkLib.ToVCVio.PairingDLog
 public import ArkLib.ToVCVio.QueryBound
-public import ArkLib.Zook.Defs
-public import ArkLib.Zook.SoundnessRelations
 
 -- Like `Mathlib.lean`, this umbrella imports every module and has no length limit.
 set_option linter.style.longFile 0
