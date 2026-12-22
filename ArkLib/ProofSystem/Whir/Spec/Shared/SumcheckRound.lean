@@ -238,7 +238,7 @@ theorem sumcheckRound_mass
     (g : Fin (2 ^ n) → F)
     (h_far : ¬ δᵣ(g, ReedSolomon.constrainedCode ω d w σ) ≤ δ)
     (h : Polynomial.degreeLE F (degZ + degX : ℕ)) :
-    (PMF.unifFintype F).toOuterMeasure
+    uniformMass (α := F)
       {a | h.val.eval 0 + h.val.eval 1 = σ ∧
         δᵣ(foldWord ω g 1 a,
           ReedSolomon.constrainedCode (ω.subdomain 1) (d - 1) (Utils.foldWeight w ![a])
@@ -349,10 +349,10 @@ theorem sumcheckRound_mass
     exact (Code.relDistFromCode_le_relDist_to_mem g u
       (show u ∈ ReedSolomon.constrainedCode ω (d + 1) w σ from ⟨h_u_code, h_wc⟩)).trans
       (by exact_mod_cast h_du)
-  refine (MeasureTheory.measure_mono h_sub).trans ((MeasureTheory.measure_union_le _ _).trans ?_)
+  refine (uniformMass_mono h_sub).trans ((uniformMass_union_le _ _).trans ?_)
   rw [sumcheckError, ENNReal.coe_add]
   refine (add_le_add ?_ ?_).trans_eq (add_comm _ _)
-  · rw [unifFintype_toOuterMeasure]
+  · rw [uniformMass_eq]
     convert h_pr using 4
     ext
     simp only [mem_filter, mem_univ, true_and]
@@ -365,7 +365,7 @@ theorem sumcheckRound_mass
       have h_T' : (T.card : ℝ≥0) ≤ ℓ := by exact_mod_cast h_T
       rw [mul_comm]
       exact h_1.trans (mul_le_mul_of_nonneg_right h_T' (by positivity))
-    rw [unifFintype_toOuterMeasure, ← ENNReal.coe_natCast, ← ENNReal.coe_natCast,
+    rw [uniformMass_eq, ← ENNReal.coe_natCast, ← ENNReal.coe_natCast,
       ← ENNReal.coe_div (Nat.cast_ne_zero.mpr Fintype.card_ne_zero)]
     exact ENNReal.coe_le_coe.mpr (div_le_div_of_nonneg_right h_card (by positivity))
 

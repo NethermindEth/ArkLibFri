@@ -103,7 +103,7 @@ theorem sumcheck_challenge_spec
     simpa [Fin.sum_univ_two, booleanDomain] using h_valid
   rw [← Domain.CosetFftDomain.subdomain_subdomain_one] at h_mca h_rate
   refine prEvent_uniformSample_le_of_mass _ _
-    (le_trans (MeasureTheory.measure_mono fun a h_a ↦ ?_)
+    (le_trans (uniformMass_mono fun a h_a ↦ ?_)
       (sumcheckRound_mass (domain.subdomain j) (num_vars - j) δ ℓ err (by omega) (by omega)
         h_list h_mca h_rate (Utils.foldWeight statement.weightPolynomial.val
           sumcheckStatement.challenges)
@@ -176,7 +176,7 @@ theorem shift_challenge_spec
         sumcheckStatement.target) ≤ δ :=
     fun h ↦ h_state ((Set.mem_language_iff _ _).mpr ⟨⟨⟨0, zero_mem _⟩⟩, h⟩)
   refine prEvent_uniformSample_le_of_mass _ _
-    (le_trans (MeasureTheory.measure_mono fun c h_c ↦ ?_)
+    (le_trans (uniformMass_mono fun c h_c ↦ ?_)
       (shift_mass (domain.subdomain k) domain' t δ δ' ℓ (by omega) h_list
         (statement.weightPolynomial.fold sumcheckStatement.challenges) sumcheckStatement.target
         _ (oracleStatement' OracleIdx.CodeWord) z0 y0 h_far h_ood))
@@ -314,7 +314,7 @@ theorem foldVerifier_spec
           ∀ i, OracleStatement domain' i))] = 0 := by
   have : Inhabited σ := ⟨init.defaultResult⟩
   rw [foldVerifier_run]
-  exact prEvent_mk_bind_pure_eq_zero init (some _) _ fun a h_a h_ne ↦
+  exact Foxglove.prEvent_mk_bind_pure_eq_zero init (some _) _ fun a h_a h_ne ↦
     h_ne (Option.some.inj h_a).symm
 
 omit [Fintype F] in
@@ -448,9 +448,9 @@ theorem verifierFinal_spec
   have : Inhabited σ := ⟨init.defaultResult⟩
   rw [verifierFinal_run]
   split_ifs with h_c
-  · exact prEvent_mk_bind_pure_eq_zero init (some _) _ fun a h_a h_p ↦
+  · exact Foxglove.prEvent_mk_bind_pure_eq_zero init (some _) _ fun a h_a h_p ↦
       h_p ⟨h_c, (Option.some.inj h_a).symm⟩
-  · exact prEvent_mk_bind_pure_eq_zero init none _ fun a h_a ↦ nomatch h_a
+  · exact Foxglove.prEvent_mk_bind_pure_eq_zero init none _ fun a h_a ↦ nomatch h_a
 
 end Verifiers
 
@@ -550,7 +550,7 @@ theorem foldReduction_rbrSoundness
           (fun h_ood ↦ h_state (Or.inr ⟨⟨1, rfl⟩, by simp, Or.inl ⟨rfl, h_ood⟩⟩)))
       rintro c (⟨h, _⟩ | ⟨_, h_out⟩)
       · exact absurd h (by simp)
-      · simpa using h_out
+      · exact h_out
 
 omit [Fintype F] in
 /-- Round-by-round soundness of the final step (Theorem 5.2 item 5 of [ACFY24b]). -/

@@ -8,6 +8,7 @@ module
 public import ArkLib.Data.CodingTheory.ProximityGap.Folding
 public import ArkLib.ProofSystem.Whir.Spec.Legacy.Reduction
 
+/-! # WHIR: the soundness relations -/
 
 @[expose]
 public section

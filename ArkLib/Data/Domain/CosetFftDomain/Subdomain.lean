@@ -103,7 +103,7 @@ protected lemma subdomain_embed_zero {i : ℕ} :
 
 @[grind =]
 protected lemma subdomain_embed_of_le_index {i : ℕ} {k : Fin (2 ^ (n - i))} (hi : n ≤ i) :
-  CosetFftDomainClass.subdomain_embed i k = 0 := by
+    CosetFftDomainClass.subdomain_embed i k = 0 := by
   simp [CosetFftDomainClass.subdomain_embed, hi]
 
 /-- The subdomain embedding is injective. -/
@@ -591,15 +591,15 @@ attribute [local grind ext] Domain.CosetFftDomainClass.ext
 
 omit [DecidableEq F] in
 lemma heq_of_apply_eq {m m' : ℕ} {ω : SmoothCosetFftDomain m F} {ω' : SmoothCosetFftDomain m' F}
-  (h₁ : m = m')
-  (h₂ : ∀ (a : Fin (2 ^ m)) (b : Fin (2 ^ m')), a.val = b.val → ω a = ω' b) : ω ≍ ω' := by
+    (h₁ : m = m')
+    (h₂ : ∀ (a : Fin (2 ^ m)) (b : Fin (2 ^ m')), a.val = b.val → ω a = ω' b) : ω ≍ ω' := by
   subst h₁
   grind
 
 omit [DecidableEq F] in
 @[simp, grind =]
 lemma mkSubgroupUnit_zero {n : ℕ} {ω : SmoothCosetFftDomain n F} :
-  CosetFftDomainClass.mkSubgroupUnit ω 0 = 1 :=
+    CosetFftDomainClass.mkSubgroupUnit ω 0 = 1 :=
   Units.ext (by simp [CosetFftDomainClass.mkSubgroupUnit, CosetFftDomainClass.ne_zero])
 
 omit [DecidableEq F] in
@@ -609,7 +609,7 @@ WisDom #0:
 -/
 @[grind _=_]
 lemma subdomain_subdomain {n k j : ℕ} {ω : SmoothCosetFftDomain n F} :
-  (ω.subdomain k).subdomain j ≍ ω.subdomain (k + j) := by
+    (ω.subdomain k).subdomain j ≍ ω.subdomain (k + j) := by
   apply heq_of_apply_eq (by grind)
   intro a b h
   exact CosetFftDomainClass.subdomain_comp h
@@ -623,7 +623,7 @@ WisDom #1:
 -/
 @[simp, grind _=_]
 lemma subdomain_subdomain_one {n k : ℕ} {ω : SmoothCosetFftDomain n F} :
-  (ω.subdomain k).subdomain 1 = ω.subdomain (k + 1) := eq_of_heq subdomain_subdomain
+    (ω.subdomain k).subdomain 1 = ω.subdomain (k + 1) := eq_of_heq subdomain_subdomain
 
 end WisDom
 

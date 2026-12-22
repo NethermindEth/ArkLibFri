@@ -89,7 +89,7 @@ theorem sumcheck_challenge_spec
   have : Inhabited F := ⟨0⟩
   rw [← Domain.CosetFftDomain.subdomain_subdomain_one] at h_mca h_rate
   refine prEvent_uniformSample_le_of_mass _ _
-    (le_trans (MeasureTheory.measure_mono fun a h_a ↦ ?_)
+    (le_trans (uniformMass_mono fun a h_a ↦ ?_)
       (sumcheckRound_mass (domain.subdomain j) (num_vars - j) δ ℓ err (by omega) (by omega)
         h_list h_mca h_rate (Utils.foldWeight statement.weightPolynomial.val α)
         (Utils.foldWeight_degreeOf_le statement.weightPolynomial.2 α) statement.target
@@ -145,7 +145,7 @@ theorem shift_challenge_spec
       (shiftError F t δ ℓ : ℝ≥0) := by
   have : Inhabited F := ⟨0⟩
   refine prEvent_uniformSample_le_of_mass _ _
-    (le_trans (MeasureTheory.measure_mono fun c h_c ↦ ?_)
+    (le_trans (uniformMass_mono fun c h_c ↦ ?_)
       (shift_mass domain domain' t δ δ' ℓ h_domain h_list statement.weightPolynomial
         statement.target f g z0 y0 h_state h_ood))
   have h : δᵣ(g, ReedSolomon.constrainedCode (domain'.subdomain 0) num_vars

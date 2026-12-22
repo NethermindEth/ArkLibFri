@@ -61,61 +61,51 @@ def finalError (t : ℕ) (δ : ℝ≥0) : ℝ≥0 :=
 
 section Adequacy
 
-open Foxglove Iris BI OracleComp ENNReal in
-/-- One uniform draw satisfies `p` with probability at most the uniform mass of `p`: the sampling
-rule `wp_uniformSample`, weakened to the bound and read by `ADEQUACY_PROB`. -/
+open Classical in
+/-- The fraction of the points of a finite type that lie in `S`: the mass of `S` under the uniform
+law. -/
+noncomputable def uniformMass {α : Type} [Fintype α] (S : Set α) : ENNReal :=
+  ((Finset.univ.filter (· ∈ S)).card : ENNReal) / Fintype.card α
+
+/-- `uniformMass` at an ambient decidability instance. -/
+theorem uniformMass_eq {α : Type} [Fintype α] (S : Set α) [DecidablePred (· ∈ S)] :
+    uniformMass S = ((Finset.univ.filter (· ∈ S)).card : ENNReal) / Fintype.card α := by
+  unfold uniformMass
+  congr 3
+  exact Finset.filter_congr_decidable _ _ _
+
+theorem uniformMass_mono {α : Type} [Fintype α] {S T : Set α} (h : S ⊆ T) :
+    uniformMass S ≤ uniformMass T := by
+  unfold uniformMass
+  refine ENNReal.div_le_div_right (Nat.cast_le.mpr (Finset.card_le_card fun x h_x ↦ ?_)) _
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and] at h_x ⊢
+  exact h h_x
+
+open Classical in
+theorem uniformMass_union_le {α : Type} [Fintype α] (S T : Set α) :
+    uniformMass (S ∪ T) ≤ uniformMass S + uniformMass T := by
+  unfold uniformMass
+  rw [ENNReal.div_add_div_same, ← Nat.cast_add]
+  refine ENNReal.div_le_div_right (Nat.cast_le.mpr (le_trans
+    (Finset.card_le_card (t := Finset.univ.filter (· ∈ S) ∪ Finset.univ.filter (· ∈ T))
+      fun x h_x ↦ ?_)
+    (Finset.card_union_le _ _))) _
+  simp only [Finset.mem_filter, Finset.mem_union, Finset.mem_univ, true_and, Set.mem_union]
+    at h_x ⊢
+  exact h_x
+
+open OracleComp in
+/-- One uniform draw satisfies `p` with probability at most the uniform mass of `p`, by Foxglove's
+sampling rule and adequacy (`Foxglove.prEvent_uniformSample_le_of_card`). -/
 theorem prEvent_uniformSample_le_of_mass
     {β : Type} [SampleableType β] [Fintype β] [Inhabited β]
     (p : β → Prop)
-    (ε : ℝ≥0∞)
-    (h : (PMF.unifFintype β).toOuterMeasure {x | p x} ≤ ε) :
+    (ε : ENNReal)
+    (h : uniformMass {x | p x} ≤ ε) :
     Pr{let x ← $ᵗ β}[p x] ≤ ε := by
-  change Pr{let x ← $ᵗ β}[x ∈ {x | p x}] ≤ ε
-  rw [prEvent_eq_tsum_lawOf]
-  refine ADEQUACY_PROB ?_
-  refine entails_trans (wp_uniformSample β) (WP_CONS (m := ProbComp) fun _ ↦ ?_)
-  iintro H
-  iexists PMF.unifFintype β
-  isplitl []
-  · ipureintro
-    exact h
-  · iexact H
-
-open Foxglove Iris BI OracleComp in
-/-- A program that draws a state and then returns `a` returns `a` surely: `wp_law` for the draw,
-`WP_PURE` for the return, sequenced by `wp_bind_law`. -/
-theorem wp_bind_pure_sure {σ α : Type} [Inhabited σ] [Inhabited α] (init : ProbComp σ) (a : α) :
-    ⊢ Foxglove.wp (init >>= fun _ ↦ (pure a : ProbComp α))
-      fun rv ↦ LiftPred.lift fun ω ↦ rv ω = a := by
-  have h_pure : ⊢ Foxglove.wp (pure a : ProbComp α) (fun rv ↦ rv ~ δ a) := by
-    iapply (WP_PURE (m := ProbComp) (Q := fun rv ↦ rv ~ δ a))
-    exact DISTR_DIRAC
-  have h : ⊢ Foxglove.wp (init >>= fun _ ↦ (pure a : ProbComp α))
-      (fun rv ↦ rv ~ (lawPMF (Interp.BernoulliInterpretable.interp init)).bind fun _ ↦ δ a) :=
-    wp_bind_law (wp_law init) fun _ ↦ h_pure
-  rw [PMF.bind_const] at h
-  exact entails_trans h (WP_CONS (m := ProbComp) fun _ ↦ SURE_DIRAC.1)
-
-open Foxglove OracleComp in
-/-- A program that draws a state and then returns the optional value `o` satisfies `p` with
-probability `0` if the value of `o` does not: `wp_bind_pure_sure`, read by `ADEQUACY_SURE`. -/
-theorem prEvent_mk_bind_pure_eq_zero {σ α : Type} [Inhabited σ] (init : ProbComp σ)
-    (o : Option α) (p : α → Prop) (h : ∀ a, o = some a → ¬ p a) :
-    Pr{let out ← (OptionT.mk (init >>= fun _ ↦ pure o) : OptionT ProbComp α)}[p out] = 0 := by
   classical
-  rw [OptionT.prEvent_mk]
-  change Pr{let o' ← init >>= fun _ ↦ (pure o : ProbComp (Option α))}[
-    o' ∈ {o' : Option α | o'.elim False p}] = 0
-  rw [prEvent_eq_tsum_lawOf, tsum_eq_zero_iff]
-  intro o'
-  rw [Set.indicator_apply]
-  split_ifs with h_mem
-  · refine ADEQUACY_SURE (P := fun o' ↦ o' = o) (wp_bind_pure_sure init o) o' fun h_o ↦ ?_
-    subst h_o
-    cases o' with
-    | none => exact h_mem
-    | some a => exact h a rfl h_mem
-  · rfl
+  rw [uniformMass_eq] at h
+  exact Foxglove.prEvent_uniformSample_le_of_card p ε h
 
 end Adequacy
 
@@ -156,18 +146,17 @@ theorem encode_mem_constrainedCode
   exact h_w
 
 /-- `t` uniform positions all land in `good` with probability `(|good| / |ι|) ^ t`. -/
-theorem unifFintype_forall_mem
-    {ι : Type} [Fintype ι] [Nonempty ι]
+theorem uniformMass_forall_mem
+    {ι : Type} [Fintype ι]
     (good : Finset ι)
     (t : ℕ) :
-    (PMF.unifFintype (Fin t → ι)).toOuterMeasure {rs | ∀ ℓ, rs ℓ ∈ good} =
+    uniformMass {rs : Fin t → ι | ∀ ℓ, rs ℓ ∈ good} =
       ((good.card : ℝ≥0∞) / Fintype.card ι) ^ t := by
   classical
-  rw [PMF.toOuterMeasure_apply_fintype]
-  simp only [Set.indicator_apply, Set.mem_ofPred_eq, PMF.unifFintype_apply]
-  rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul, Finset.card_filter_forall_mem_fin,
-    Fintype.card_fun, Fintype.card_fin, Nat.cast_pow, Nat.cast_pow, div_eq_mul_inv, mul_pow,
-    ENNReal.inv_pow]
+  rw [uniformMass_eq]
+  change ((Finset.univ.filter fun rs : Fin t → ι ↦ ∀ ℓ, rs ℓ ∈ good).card : ℝ≥0∞) / _ = _
+  rw [Finset.card_filter_forall_mem_fin, Fintype.card_fun, Fintype.card_fin, Nat.cast_pow,
+    Nat.cast_pow, div_eq_mul_inv, div_eq_mul_inv, mul_pow, ENNReal.inv_pow]
 
 /-- Final queries (Theorem 5.2 item 5 of [ACFY24b]): if `f` is `δ`-far from the constrained code,
 `t` uniform queries all agree with the encoding of `f̂` with probability at most `(1 - δ) ^ t`. -/
@@ -181,7 +170,7 @@ theorem finalCheck_mass
     (f : Fin (2 ^ log_order) → F)
     (f_hat : F⦃≤ 1⦄[X Fin num_vars])
     (h_state : ¬ δᵣ(f, ReedSolomon.constrainedCode domain num_vars weight.val target) ≤ δ) :
-    (PMF.unifFintype (Fin t → Fin (2 ^ log_order))).toOuterMeasure
+    uniformMass (α := Fin t → Fin (2 ^ log_order))
       {rs | finalCheck domain weight target f_hat rs (fun ℓ ↦ f (rs ℓ))} ≤
       (finalError t δ : ℝ≥0) := by
   by_cases h_w : ReedSolomon.weightConstraint f_hat.val weight.val target
@@ -189,7 +178,7 @@ theorem finalCheck_mass
   · rw [show {rs : Fin t → Fin (2 ^ log_order) |
         finalCheck domain weight target f_hat rs (fun ℓ ↦ f (rs ℓ))} = ∅ from
       Set.eq_empty_of_forall_notMem fun rs h ↦ h_w h.2]
-    simp
+    simp [uniformMass]
   let good : Finset (Fin (2 ^ log_order)) :=
     Finset.univ.filter fun i ↦ f i = encode domain f_hat i
   have h_sub : {rs : Fin t → Fin (2 ^ log_order) |
@@ -200,8 +189,8 @@ theorem finalCheck_mass
     lt_of_not_ge fun h ↦ h_state
       ((Code.relDistFromCode_le_relDist_to_mem f (encode domain f_hat)
         (encode_mem_constrainedCode domain h_domain f_hat weight.val target h_w)).trans h)
-  refine (MeasureTheory.measure_mono h_sub).trans ?_
-  rw [unifFintype_forall_mem, finalError, ENNReal.coe_pow]
+  refine (uniformMass_mono h_sub).trans ?_
+  rw [uniformMass_forall_mem, finalError, ENNReal.coe_pow]
   refine pow_le_pow_left' ?_ t
   have h_card : good.card + hammingDist f (encode domain f_hat) =
       Fintype.card (Fin (2 ^ log_order)) := by
@@ -228,15 +217,6 @@ section OutOfDomain
 open ENNReal Finset
 
 variable [Fintype F]
-
-/-- The uniform law gives a set the proportion of the points it contains. -/
-theorem unifFintype_toOuterMeasure {α : Type} [Fintype α] [Nonempty α] (S : Set α)
-    [DecidablePred (· ∈ S)] :
-    (PMF.unifFintype α).toOuterMeasure S =
-      ((univ.filter (· ∈ S)).card : ℝ≥0∞) / Fintype.card α := by
-  rw [PMF.toOuterMeasure_apply_fintype]
-  simp only [Set.indicator_apply, PMF.unifFintype_apply]
-  rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul, div_eq_mul_inv]
 
 /-- Two distinct polynomials of degree less than `d` agree at fewer than `d` points. -/
 theorem card_filter_eval_eq_lt {d : ℕ} {p q : Polynomial F} (h_p : p.degree < d)
@@ -280,7 +260,7 @@ theorem oodCollision_mass
       (ReedSolomon.code (domain : Fin (2 ^ log_order) ↪ F) (2 ^ m) :
         Set (Fin (2 ^ log_order) → F)) δ ℓ)
     (f : Fin (2 ^ log_order) → F) :
-    (PMF.unifFintype F).toOuterMeasure {z | OodCollision domain m f δ z} ≤
+    uniformMass (α := F) {z | OodCollision domain m f δ z} ≤
       (outOfDomainError F m ℓ : ℝ≥0) := by
   classical
   let ev : Polynomial F → Fin (2 ^ log_order) → F :=
@@ -364,7 +344,7 @@ theorem oodCollision_mass
     push_cast
     rw [← div_div]
     exact div_le_div_of_nonneg_right h_card h_F.le
-  rw [unifFintype_toOuterMeasure, outOfDomainError, ← ENNReal.coe_natCast, ← ENNReal.coe_natCast,
+  rw [uniformMass_eq, outOfDomainError, ← ENNReal.coe_natCast, ← ENNReal.coe_natCast,
     ← ENNReal.coe_div (Nat.cast_ne_zero.mpr Fintype.card_ne_zero)]
   exact ENNReal.coe_le_coe.mpr h_nn
 
@@ -482,7 +462,7 @@ theorem shift_mass
     (z0 y0 : F)
     (h_state : ¬ δᵣ(f, ReedSolomon.constrainedCode domain m weight.val target) ≤ δ)
     (h_ood : ¬ OodCollision domain' m g δ' z0) :
-    (PMF.unifFintype ((Fin t → Fin (2 ^ log_order)) × F)).toOuterMeasure
+    uniformMass (α := (Fin t → Fin (2 ^ log_order)) × F)
       {c | δᵣ(g, ReedSolomon.constrainedCode domain' m
         (nextStatement domain weight target z0 y0 c.1 c.2
           (fun j ↦ f (c.1 j))).weightPolynomial.val
@@ -654,7 +634,7 @@ theorem shift_mass
   have h_NT : (((2 ^ log_order) ^ t : ℕ) : ℝ≥0∞) ≠ ∞ := ENNReal.natCast_ne_top _
   have h_F0 : (Fintype.card F : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
   have h_FT : (Fintype.card F : ℝ≥0∞) ≠ ∞ := ENNReal.natCast_ne_top _
-  rw [unifFintype_toOuterMeasure, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin,
+  rw [uniformMass_eq, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin,
     Fintype.card_fin, Nat.cast_mul]
   refine (ENNReal.div_le_div_right h_E _).trans ?_
   rw [ENNReal.add_div, ENNReal.mul_div_mul_left _ _ h_N0 h_NT,

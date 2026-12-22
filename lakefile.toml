@@ -21,12 +21,12 @@ linter.style.header = false
 name = "VCVioFoxglove"
 git = "https://github.com/Verified-zkEVM/VCVio"
 subDir = "VCVioFoxglove"
-rev = "49588120caa87154e3e65535ba6e6bc9b90daf06"
+rev = "bb37a8d1a123b3f56a99e0938c8ad35ae4ee40bb"
 
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "49588120caa87154e3e65535ba6e6bc9b90daf06"
+rev = "bb37a8d1a123b3f56a99e0938c8ad35ae4ee40bb"
 
 [[require]]
 name = "CompPoly"
