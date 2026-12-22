@@ -28,6 +28,45 @@ variable {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   {num_vars degZ degX : ℕ}
 
+section Projections
+
+omit [DecidableEq F] in
+/-- The statement of a claim after `k` sumcheck rounds. -/
+abbrev roundStatement {k : ℕ}
+    (x : SumcheckStatement F num_vars degZ degX k × (wordSlot F log_order).bundle.Data) :
+    Statement F num_vars degZ degX :=
+  x.1.1
+
+omit [DecidableEq F] in
+/-- The sumcheck challenges `α` of a claim after `k` sumcheck rounds. -/
+abbrev roundChallenges {k : ℕ}
+    (x : SumcheckStatement F num_vars degZ degX k × (wordSlot F log_order).bundle.Data) :
+    Fin k → F :=
+  x.1.2
+
+omit [DecidableEq F] in
+/-- The word `f` of a claim after `k` sumcheck rounds. -/
+abbrev roundWord {k : ℕ}
+    (x : SumcheckStatement F num_vars degZ degX k × (wordSlot F log_order).bundle.Data) :
+    Fin (2 ^ log_order) → F :=
+  x.2
+
+omit [DecidableEq F] in
+/-- The statement of a claim. -/
+abbrev claimStatement
+    (x : Statement F num_vars degZ degX × (wordSlot F log_order).bundle.Data) :
+    Statement F num_vars degZ degX :=
+  x.1
+
+omit [DecidableEq F] in
+/-- The word `f` of a claim. -/
+abbrev claimWord
+    (x : Statement F num_vars degZ degX × (wordSlot F log_order).bundle.Data) :
+    Fin (2 ^ log_order) → F :=
+  x.2
+
+end Projections
+
 section Definitions
 
 /-- `Δ(Fold(f, α), CRS[F, L^(2^k), m - k, ŵ(Z, α, ·), σ]) ≤ δ`. -/
@@ -38,12 +77,12 @@ def roundLanguage
     Set (SumcheckStatement F num_vars degZ degX k × (wordSlot F log_order).bundle.Data) :=
   { x |
     δᵣ(
-      ProximityGap.iteratedFoldWord domain x.2 k x.1.2,
+      ProximityGap.iteratedFoldWord domain (roundWord x) k (roundChallenges x),
       ReedSolomon.constrainedCode
         (domain.subdomain k)
         (num_vars - k)
-        (Utils.foldWeight x.1.1.weightPolynomial.val x.1.2)
-        x.1.1.target
+        (Utils.foldWeight (roundStatement x).weightPolynomial.val (roundChallenges x))
+        (roundStatement x).target
     ) ≤ δ }
 
 /-- `Δ(f, CRS[F, L, m, ŵ, σ]) ≤ δ`. -/
@@ -52,7 +91,9 @@ def language
     (δ : ℝ≥0) :
     Set (Statement F num_vars degZ degX × (wordSlot F log_order).bundle.Data) :=
   { x |
-    δᵣ(x.2, ReedSolomon.constrainedCode domain num_vars x.1.weightPolynomial.val x.1.target) ≤ δ }
+    δᵣ(claimWord x,
+      ReedSolomon.constrainedCode domain num_vars (claimStatement x).weightPolynomial.val
+        (claimStatement x).target) ≤ δ }
 
 end Definitions
 
@@ -283,14 +324,15 @@ theorem sumcheckRound_rbrSoundness
       (fun _ ↦ (sumcheckError F degZ degX ℓ err : ℝ≥0)) := by
   refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _
     (fun x ↦ .message fun h ↦ .oracleChallenge
-      (fun a ↦ h.val.eval 0 + h.val.eval 1 = x.1.1.target ∧
-        (({ x.1.1 with target := h.val.eval a }, Fin.snoc x.1.2 a), x.2) ∈
+      (fun a ↦ h.val.eval 0 + h.val.eval 1 = (roundStatement x).target ∧
+        (({ roundStatement x with target := h.val.eval a }, Fin.snoc (roundChallenges x) a),
+          roundWord x) ∈
           roundLanguage domain δ (j + 1))
       fun _ ↦ .done)
     (fun x h_x ↦ by
       intro h
       exact ⟨sumcheck_challenge_spec domain j δ ℓ err h_domain (by omega) h_list h_mca
-        h_rate x.1.1 x.1.2 x.2 h h_x, fun _ _ ↦ trivial⟩)
+        h_rate (roundStatement x) (roundChallenges x) (roundWord x) h h_x, fun _ _ ↦ trivial⟩)
     fun x _ tr h_checks h_out ↦ ?_
   obtain ⟨⟨statement, α⟩, f⟩ := x
   obtain ⟨h, a, ⟨⟩⟩ := tr
@@ -337,8 +379,8 @@ theorem codeSwitch_rbrSoundness
       (fun z0 ↦ OodCollision domain' num_vars g δ' z0)
       fun z0 ↦ .message fun y0 ↦ .oracleChallenge
         (fun c ↦
-          ((nextStatement domain x.1.weightPolynomial x.1.target z0 y0 c.1 c.2
-              (fun j ↦ x.2 (c.1 j)),
+          ((nextStatement domain (claimStatement x).weightPolynomial (claimStatement x).target
+              z0 y0 c.1 c.2 (fun j ↦ claimWord x (c.1 j)),
             (Fin.elim0 : Fin 0 → F)), g) ∈ roundLanguage domain' δ' 0)
         fun _ ↦ .done)
     (fun x h_x ↦ by
@@ -347,7 +389,7 @@ theorem codeSwitch_rbrSoundness
         fun z0 h_ood ↦ ?_⟩
       intro y0
       exact ⟨shift_challenge_spec domain domain' t δ δ' ℓ h_domain h_list
-        x.1 x.2 g z0 y0 h_x h_ood, fun _ _ ↦ trivial⟩)
+        (claimStatement x) (claimWord x) g z0 y0 h_x h_ood, fun _ _ ↦ trivial⟩)
     fun x _ tr _ h_out ↦ ?_
   obtain ⟨statement, f⟩ := x
   obtain ⟨g, z0, y0, c, ⟨⟩⟩ := tr
@@ -367,12 +409,13 @@ theorem finalRound_rbrSoundness
       (fun _ ↦ (finalError t δ : ℝ≥0)) := by
   refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _
     (fun x ↦ .message fun f_hat ↦ .oracleChallenge
-      (fun rs ↦ finalCheck domain x.1.weightPolynomial x.1.target f_hat rs
-        (fun ℓ ↦ x.2 (rs ℓ)))
+      (fun rs ↦ finalCheck domain (claimStatement x).weightPolynomial (claimStatement x).target
+        f_hat rs (fun ℓ ↦ claimWord x (rs ℓ)))
       fun _ ↦ .done)
     (fun x h_x ↦ by
       intro f_hat
-      exact ⟨final_challenge_spec domain t δ h_domain x.1 x.2 f_hat h_x, fun _ _ ↦ trivial⟩)
+      exact ⟨final_challenge_spec domain t δ h_domain (claimStatement x) (claimWord x) f_hat h_x,
+        fun _ _ ↦ trivial⟩)
     fun x _ tr h_checks _ ↦ ?_
   obtain ⟨statement, f⟩ := x
   obtain ⟨f_hat, rs, ⟨⟩⟩ := tr
