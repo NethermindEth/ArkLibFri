@@ -132,7 +132,7 @@ abbrev WitnessRound
   (num_vars : ℕ)
   (num_sumcheck_rounds : ℕ → ℕ)
   (round : Fin num_rounds) : Type :=
-  WitnessPreSumcheck F (numVarsRec num_vars num_sumcheck_rounds round.val)
+  Witness F (numVarsRec num_vars num_sumcheck_rounds round.val)
 
 end Types
 

@@ -40,26 +40,24 @@ section Oracles
 -- The Oracles before the Sumcheck step
 section OraclesPre
 
-abbrev OracleIdxPre := Fin 1
-abbrev OracleIdxPre.CodeWord : OracleIdxPre := 0
+abbrev OracleIdx := Fin 1
+abbrev OracleIdx.CodeWord : OracleIdx := 0
 
 @[reducible]
-def OracleStatementPre
+def OracleStatement
     {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (_domain : Domain.SmoothCosetFftDomain log_order F)
-  (idx : OracleIdxPre) :
-  Type :=
-  match idx with
-  | .CodeWord => Fin (2 ^ log_order) → F
+  (_ : OracleIdx) :
+  Type := Fin (2 ^ log_order) → F
 
 open MvPolynomial in
-instance oracleInterfacePre
+instance oracleInterface
   {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (idx : OracleIdxPre) :
-  OracleInterface (OracleStatementPre domain idx) where
+  (idx : OracleIdx) :
+  OracleInterface (OracleStatement domain idx) where
   Query := match idx with
       | .CodeWord => Fin (2 ^ log_order)
   spec := fun _ => F
@@ -76,7 +74,7 @@ end Oracles
 
 
 open MvPolynomial in
-structure WitnessPreSumcheck
+structure Witness
   (F : Type) [Field F]
   (num_vars : ℕ)
 where

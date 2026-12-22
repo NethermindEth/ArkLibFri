@@ -65,12 +65,12 @@ noncomputable def lastRound
   OracleReduction
     (oSpec    := oSpec)
     (StmtIn   := StatementRound F num_vars degZ degX params.num_sumcheck_rounds (Fin.last round))
-    (OStmtIn  := OracleStatementPre (domains.domain round))
-    (WitIn    := WitnessPreSumcheck F remaining_vars)
+    (OStmtIn  := OracleStatement (domains.domain round))
+    (WitIn    := Witness F remaining_vars)
     (StmtOut  := StatementRound F num_vars degZ degX params.num_sumcheck_rounds (Fin.last round) ×
                  Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
-    (OStmtOut := OracleStatementPre (domains.domain round))
-    (WitOut   := WitnessPreSumcheck F remaining_vars)
+    (OStmtOut := OracleStatement (domains.domain round))
+    (WitOut   := Witness F remaining_vars)
     (pSpec    := Sumcheck.Spec.pSpec F (degZ + degX) last_num_sumcheck_rounds) :=
   letI ω := domains.domain params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
@@ -127,11 +127,11 @@ noncomputable def reductionFinal
   OracleReduction
     (oSpec := oSpec)
     (StmtIn := whirStatement × sumcheckStatement)
-    (OStmtIn := OracleStatementPre domainRound)
+    (OStmtIn := OracleStatement domainRound)
     (StmtOut := whirStatement × sumcheckStatement)
-    (OStmtOut := OracleStatementPre domainRound)
-    (WitIn := WitnessPreSumcheck F remaining_vars)
-    (WitOut := WitnessPreSumcheck F remaining_vars)
+    (OStmtOut := OracleStatement domainRound)
+    (WitIn := Witness F remaining_vars)
+    (WitOut := Witness F remaining_vars)
     (pSpec :=
       pSpecFinal
         F
@@ -214,8 +214,8 @@ noncomputable def reductionFinalFull
       (0 : Fin (params.num_whir_rounds + 1)))
     (StmtOut := StatementRound F num_vars degZ degX params.num_sumcheck_rounds lastRound ×
       Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
-    (OStmtOut := OracleStatementPre domainRound)
-    (WitOut := WitnessPreSumcheck F remaining_vars)
+    (OStmtOut := OracleStatement domainRound)
+    (WitOut := Witness F remaining_vars)
     (pSpec := pSpecFull degZ degX params domains) :=
   OracleReduction.append
     (reductionWithLastRound (degZ := degZ) (degX := degX) oSpec params domains)

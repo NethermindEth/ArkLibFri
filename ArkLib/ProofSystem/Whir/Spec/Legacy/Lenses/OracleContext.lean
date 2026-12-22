@@ -30,14 +30,14 @@ noncomputable def sumcheckLens
       (Statement F num_vars degZ degX) ×
       (Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
     )
-    (OuterOStmtIn := OracleStatementPre domain)
+    (OuterOStmtIn := OracleStatement domain)
     (InnerOStmtIn := Sumcheck.Spec.OracleStatement F num_vars (degZ + degX))
     (InnerOStmtOut := Sumcheck.Spec.OracleStatement F num_vars (degZ + degX))
-    (OuterOStmtOut := OracleStatementPre domain)
-    (OuterWitIn := WitnessPreSumcheck F num_vars)
+    (OuterOStmtOut := OracleStatement domain)
+    (OuterWitIn := Witness F num_vars)
     (InnerWitIn := Unit)
     (InnerWitOut := Unit)
-    (OuterWitOut := WitnessPreSumcheck F num_vars)
+    (OuterWitOut := Witness F num_vars)
 where
   stmt := OracleStatement.sumcheckExecutableLens
     domain num_vars num_sumcheck_rounds

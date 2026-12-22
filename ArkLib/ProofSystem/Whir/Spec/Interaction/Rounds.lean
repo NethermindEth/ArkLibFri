@@ -80,7 +80,7 @@ noncomputable def sumcheckRound
       (SumcheckStatement F num_vars degZ degX j) (wordSlot F log_order).bundle
       (SumcheckStatement F num_vars degZ degX (j + 1)) (wordSlot F log_order).bundle
       (sumcheckProtocolSpec F degZ degX)
-      (WitnessPreSumcheck F num_vars) (WitnessPreSumcheck F num_vars) :=
+      (Witness F num_vars) (Witness F num_vars) :=
   protocol
     input (statement, α), oracles f, witness w
     prover sends h : Polynomial.degreeLE F (degZ + degX : ℕ) :=
@@ -100,7 +100,7 @@ noncomputable def foldOracle
       (SumcheckStatement F num_vars degZ degX k) (wordSlot F log_order).bundle
       (Statement F (num_vars - k) degZ degX) (wordSlot F (log_order - k)).bundle
       OracleProtocolSpec.done
-      (WitnessPreSumcheck F num_vars) (WitnessPreSumcheck F (num_vars - k)) :=
+      (Witness F num_vars) (Witness F (num_vars - k)) :=
   protocol
     input (statement, α), oracles f, witness w
     output ⟨statement.target, statement.weightPolynomial.fold α⟩,
@@ -118,7 +118,7 @@ noncomputable def codeSwitch
       (Statement F num_vars degZ degX) (wordSlot F log_order).bundle
       (SumcheckStatement F num_vars degZ degX 0) (wordSlot F log_order').bundle
       (codeSwitchProtocolSpec F log_order log_order' t)
-      (WitnessPreSumcheck F num_vars) (WitnessPreSumcheck F num_vars) :=
+      (Witness F num_vars) (Witness F num_vars) :=
   protocol
     input statement, oracles f, witness w
     prover sends oracle g : Fin (2 ^ log_order') → F := encode domain' w.f_hat
@@ -139,7 +139,7 @@ noncomputable def finalRound
       (Statement F num_vars degZ degX) (wordSlot F log_order).bundle
       Unit OracleBundle.empty
       (finalProtocolSpec F log_order num_vars t)
-      (WitnessPreSumcheck F num_vars) (WitnessPreSumcheck F num_vars) :=
+      (Witness F num_vars) (Witness F num_vars) :=
   protocol
     input statement, oracles f, witness w
     prover sends f_hat : F⦃≤ 1⦄[X Fin num_vars] := w.f_hat

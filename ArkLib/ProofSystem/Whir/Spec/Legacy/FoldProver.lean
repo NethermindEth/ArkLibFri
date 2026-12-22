@@ -112,11 +112,11 @@ noncomputable def foldProver
   OracleProver
     oSpec
     (Statement F num_vars degZ degX × Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
-    (OracleStatementPre domain)
-    (WitnessPreSumcheck F num_vars)
+    (OracleStatement domain)
+    (Witness F num_vars)
     (Statement F (num_vars - num_sumcheck_rounds) degZ degX)
-    (OracleStatementPre domain')
-    (WitnessPreSumcheck F (num_vars - num_sumcheck_rounds))
+    (OracleStatement domain')
+    (Witness F (num_vars - num_sumcheck_rounds))
     (foldPSpec domain domain' num_sumcheck_rounds num_queries)
 where
   PrvState (round : Fin 5) := match round with
@@ -201,7 +201,11 @@ where
       }
 
   output state :=
-    return ((state.statement, fun idx => match idx with | .CodeWord => state.g),
+    return (
+      (
+        state.statement,
+        fun idx =>
+          match idx with | 0 => state.g),
       { f_hat := state.g_hat })
 
 end Spec

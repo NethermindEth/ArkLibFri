@@ -448,7 +448,7 @@ theorem iteration_rbrSoundness
   rbrSoundness_repeatUp
     (T := fun j ↦ SumcheckStatement F num_vars degZ degX j)
     (B := fun _ ↦ (wordSlot F log_order).bundle)
-    (W := fun _ ↦ WitnessPreSumcheck F num_vars)
+    (W := fun _ ↦ Witness F num_vars)
     (p := fun _ ↦ sumcheckProtocolSpec F degZ degX)
     k (fun j x ↦ sumcheckRound j x)
     (fun x ↦ (foldOracle domain k h_domain x).bind fun y ↦
@@ -483,7 +483,7 @@ theorem lastIteration_rbrSoundness
   rbrSoundness_repeatUp
     (T := fun j ↦ SumcheckStatement F num_vars degZ degX j)
     (B := fun _ ↦ (wordSlot F log_order).bundle)
-    (W := fun _ ↦ WitnessPreSumcheck F num_vars)
+    (W := fun _ ↦ Witness F num_vars)
     (p := fun _ ↦ sumcheckProtocolSpec F degZ degX)
     k (fun j x ↦ sumcheckRound j x)
     (fun x ↦ (foldOracle domain k h_domain x).bind fun y ↦ finalRound (domain.subdomain k) t y)
@@ -534,7 +534,7 @@ theorem whir_rbrSoundness
     (T := fun i ↦
       SumcheckStatement F (numVarsRec num_vars params.num_sumcheck_rounds i) degZ degX 0)
     (B := fun i ↦ (wordSlot F (domains.log_order i)).bundle)
-    (W := fun i ↦ WitnessPreSumcheck F (numVarsRec num_vars params.num_sumcheck_rounds i))
+    (W := fun i ↦ Witness F (numVarsRec num_vars params.num_sumcheck_rounds i))
     (p := fun i ↦
       iterationProtocolSpec F (domains.log_order i) degZ degX (domains.log_order (i + 1))
         (params.num_sumcheck_rounds i) (params.num_queries i))

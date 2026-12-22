@@ -25,15 +25,15 @@ noncomputable def sumcheckLens
   (num_sumcheck_rounds : (Fin (num_vars + 1))) :
   Witness.Lens
   (OuterStmtIn :=
-    Statement F num_vars degZ degX × ((idx : OracleIdxPre) → OracleStatementPre domain idx))
+    Statement F num_vars degZ degX × ((idx : OracleIdx) → OracleStatement domain idx))
   (InnerStmtOut :=
     Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds ×
     (∀ i, Sumcheck.Spec.OracleStatement F num_vars (degZ + degX) i)
   )
-  (OuterWitIn := WitnessPreSumcheck F num_vars)
+  (OuterWitIn := Witness F num_vars)
   (InnerWitIn := Unit)
   (InnerWitOut := Unit)
-  (OuterWitOut := WitnessPreSumcheck F num_vars)
+  (OuterWitOut := Witness F num_vars)
 where
   toFunA _ := ()
   toFunB outerIns _ := outerIns.2

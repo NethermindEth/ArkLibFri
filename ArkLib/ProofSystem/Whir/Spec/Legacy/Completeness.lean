@@ -31,8 +31,8 @@ def relationPre
     (num_vars : ℕ) :
     Set
       (
-        (Statement F num_vars degZ degX × ∀ i, OracleStatementPre domain i) ×
-        WitnessPreSumcheck F num_vars
+        (Statement F num_vars degZ degX × ∀ i, OracleStatement domain i) ×
+        Witness F num_vars
       ) :=
   { x |
     IsHonest domain 0 x.1.1 x.1.1.target Fin.elim0
@@ -48,9 +48,9 @@ def relationMid
         (
           (Statement F num_vars degZ degX ×
             Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds) ×
-          ∀ i, OracleStatementPre domain i
+          ∀ i, OracleStatement domain i
         ) ×
-        WitnessPreSumcheck F num_vars
+        Witness F num_vars
       ) :=
   { x |
     IsHonest domain num_sumcheck_rounds x.1.1.1 x.1.1.2.target x.1.1.2.challenges

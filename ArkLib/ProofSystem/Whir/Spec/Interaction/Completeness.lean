@@ -29,7 +29,7 @@ def roundRelation
     (k : ℕ) :
     Set
       ((SumcheckStatement F num_vars degZ degX k × (wordSlot F log_order).bundle.Data) ×
-        WitnessPreSumcheck F num_vars) :=
+        Witness F num_vars) :=
   { x | ∃ h : k ≤ num_vars,
     IsHonest domain ⟨k, Nat.lt_succ_of_le h⟩ x.1.1.1 x.1.1.1.target x.1.1.2 x.1.2 x.2.f_hat }
 
@@ -39,7 +39,7 @@ def relation
     (domain : Domain.SmoothCosetFftDomain log_order F) :
     Set
       ((Statement F num_vars degZ degX × (wordSlot F log_order).bundle.Data) ×
-        WitnessPreSumcheck F num_vars) :=
+        Witness F num_vars) :=
   { x | x.1.2 = encode domain x.2.f_hat ∧
     ReedSolomon.weightConstraint x.2.f_hat.val x.1.1.weightPolynomial.val x.1.1.target }
 
@@ -84,7 +84,7 @@ theorem honest_sumcheckRound
     (statement : Statement F num_vars degZ degX)
     (α : Fin j → F)
     (f : Fin (2 ^ log_order) → F)
-    (w : WitnessPreSumcheck F num_vars)
+    (w : Witness F num_vars)
     (h_rel : (((statement, α), f), w) ∈ roundRelation domain j) :
     letI h :=
       Sumcheck.Spec.SingleRound.projectedRoundPolynomial F num_vars (degZ + degX)
@@ -120,12 +120,12 @@ theorem honest_foldOracle
     (statement : Statement F num_vars degZ degX)
     (α : Fin k → F)
     (f : Fin (2 ^ log_order) → F)
-    (w : WitnessPreSumcheck F num_vars)
+    (w : Witness F num_vars)
     (h_rel : (((statement, α), f), w) ∈ roundRelation domain k) :
     (((⟨statement.target, statement.weightPolynomial.fold α⟩ :
           Statement F (num_vars - k) degZ degX),
         ProximityGap.iteratedFoldWord domain f k α),
-      (⟨fixPrefix _ k w.f_hat α⟩ : WitnessPreSumcheck F (num_vars - k))) ∈
+      (⟨fixPrefix _ k w.f_hat α⟩ : Witness F (num_vars - k))) ∈
       relation (domain.subdomain k) := by
   obtain ⟨_, h_enc, h_w⟩ := h_rel
   refine ⟨?_, h_w⟩
@@ -161,7 +161,7 @@ theorem honest_codeSwitch
     {t : ℕ}
     (statement : Statement F num_vars degZ degX)
     (f : Fin (2 ^ log_order) → F)
-    (w : WitnessPreSumcheck F num_vars)
+    (w : Witness F num_vars)
     (h_rel : ((statement, f), w) ∈ relation domain)
     (z0 : F)
     (c : (Fin t → Fin (2 ^ log_order)) × F) :
@@ -199,7 +199,7 @@ theorem honest_finalRound
     {t : ℕ}
     (statement : Statement F num_vars degZ degX)
     (f : Fin (2 ^ log_order) → F)
-    (w : WitnessPreSumcheck F num_vars)
+    (w : Witness F num_vars)
     (h_rel : ((statement, f), w) ∈ relation domain)
     (rs : Fin t → Fin (2 ^ log_order)) :
     finalCheck domain statement.weightPolynomial statement.target w.f_hat rs
@@ -310,7 +310,7 @@ theorem iteration_perfectlyComplete
   PerfectlyComplete.repeatUp (m := .oracle)
     (T := fun j ↦ SumcheckStatement F num_vars degZ degX j)
     (B := fun _ ↦ (wordSlot F log_order).bundle)
-    (W := fun _ ↦ WitnessPreSumcheck F num_vars)
+    (W := fun _ ↦ Witness F num_vars)
     (p := fun _ ↦ sumcheckProtocolSpec F degZ degX)
     k (body := fun j x ↦ sumcheckRound j x)
     (tail := fun x ↦ (foldOracle domain k h_domain x).bind fun y ↦
@@ -331,7 +331,7 @@ theorem lastIteration_perfectlyComplete
   PerfectlyComplete.repeatUp (m := .oracle)
     (T := fun j ↦ SumcheckStatement F num_vars degZ degX j)
     (B := fun _ ↦ (wordSlot F log_order).bundle)
-    (W := fun _ ↦ WitnessPreSumcheck F num_vars)
+    (W := fun _ ↦ Witness F num_vars)
     (p := fun _ ↦ sumcheckProtocolSpec F degZ degX)
     k (body := fun j x ↦ sumcheckRound j x)
     (tail := fun x ↦ (foldOracle domain k h_domain x).bind fun y ↦
@@ -352,7 +352,7 @@ theorem whir_perfectlyComplete
     (T := fun i ↦
       SumcheckStatement F (numVarsRec num_vars params.num_sumcheck_rounds i) degZ degX 0)
     (B := fun i ↦ (wordSlot F (domains.log_order i)).bundle)
-    (W := fun i ↦ WitnessPreSumcheck F (numVarsRec num_vars params.num_sumcheck_rounds i))
+    (W := fun i ↦ Witness F (numVarsRec num_vars params.num_sumcheck_rounds i))
     (p := fun i ↦
       iterationProtocolSpec F (domains.log_order i) degZ degX (domains.log_order (i + 1))
         (params.num_sumcheck_rounds i) (params.num_queries i))

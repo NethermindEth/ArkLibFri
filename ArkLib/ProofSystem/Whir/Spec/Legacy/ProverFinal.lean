@@ -36,11 +36,11 @@ noncomputable def proverFinal
   OracleProver
     (oSpec := oSpec)
     (StmtIn := whirStatement × sumcheckStatement)
-    (OStmtIn := OracleStatementPre domainRound)
-    (WitIn := WitnessPreSumcheck F remaining_vars)
+    (OStmtIn := OracleStatement domainRound)
+    (WitIn := Witness F remaining_vars)
     (StmtOut := whirStatement × sumcheckStatement)
-    (OStmtOut := OracleStatementPre domainRound)
-    (WitOut := WitnessPreSumcheck F remaining_vars)
+    (OStmtOut := OracleStatement domainRound)
+    (WitOut := Witness F remaining_vars)
     (pSpec :=
       pSpecFinal
         F
@@ -61,9 +61,9 @@ noncomputable def proverFinal
     PrvState := fun _ ↦
       (
         (whirStatement × sumcheckStatement) ×
-        (∀ j, OracleStatementPre domainRound j)
+        (∀ j, OracleStatement domainRound j)
       ) ×
-      WitnessPreSumcheck F remaining_vars
+      Witness F remaining_vars
 
     input := id
     sendMessage := fun i state ↦

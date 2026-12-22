@@ -63,7 +63,7 @@ noncomputable def iteration
       (SumcheckStatement F num_vars degZ degX 0) (wordSlot F log_order).bundle
       (SumcheckStatement F (num_vars - k) degZ degX 0) (wordSlot F log_order').bundle
       (iterationProtocolSpec F log_order degZ degX log_order' k t)
-      (WitnessPreSumcheck F num_vars) (WitnessPreSumcheck F (num_vars - k)) :=
+      (Witness F num_vars) (Witness F (num_vars - k)) :=
   protocol
     input statement
     repeat j < k, statement (SumcheckStatement F num_vars degZ degX j)
@@ -81,7 +81,7 @@ noncomputable def lastIteration
       (SumcheckStatement F num_vars degZ degX 0) (wordSlot F log_order).bundle
       Unit OracleBundle.empty
       (lastIterationProtocolSpec F log_order degZ degX num_vars k t)
-      (WitnessPreSumcheck F num_vars) (WitnessPreSumcheck F (num_vars - k)) :=
+      (Witness F num_vars) (Witness F (num_vars - k)) :=
   protocol
     input statement
     repeat j < k, statement (SumcheckStatement F num_vars degZ degX j)
@@ -98,8 +98,8 @@ noncomputable def whir
       (SumcheckStatement F num_vars degZ degX 0) (wordSlot F (domains.log_order 0)).bundle
       Unit OracleBundle.empty
       (whirProtocolSpec degZ degX params domains)
-      (WitnessPreSumcheck F num_vars)
-      (WitnessPreSumcheck F
+      (Witness F num_vars)
+      (Witness F
         (numVarsRec num_vars params.num_sumcheck_rounds (params.num_whir_rounds + 1))) :=
   protocol
     input statement
@@ -107,7 +107,7 @@ noncomputable def whir
         statement
           (SumcheckStatement F (numVarsRec num_vars params.num_sumcheck_rounds i) degZ degX 0),
         oracles (wordSlot F (domains.log_order i)).bundle,
-        witness (WitnessPreSumcheck F (numVarsRec num_vars params.num_sumcheck_rounds i)),
+        witness (Witness F (numVarsRec num_vars params.num_sumcheck_rounds i)),
         protocol
           iterationProtocolSpec F (domains.log_order i) degZ degX (domains.log_order (i + 1))
             (params.num_sumcheck_rounds i) (params.num_queries i)

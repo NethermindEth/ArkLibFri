@@ -36,7 +36,7 @@ abbrev Oracle
   (num_queries : ℕ) :=
   OracleComp (
     oSpec +
-    ([OracleStatementPre domain]ₒ +
+    ([OracleStatement domain]ₒ +
     [(foldPSpec domain domain' num_sumcheck_rounds num_queries).Message]ₒ)
   )
 
@@ -45,7 +45,7 @@ namespace Oracle
 /-- `fᵢ₋₁` at the `i`-th point of the domain. -/
 def codeWord (i : Fin (2 ^ log_order)) :
     Oracle oSpec domain domain' num_sumcheck_rounds num_queries F :=
-  OracleComp.queryBind (Sum.inr (Sum.inl ⟨.CodeWord, i⟩)) pure
+  OracleComp.queryBind (Sum.inr (Sum.inl ⟨OracleIdx.CodeWord, i⟩)) pure
 
 /-- `yᵢ,₀` -/
 def outOfDomainAnswer : Oracle oSpec domain domain' num_sumcheck_rounds num_queries F :=
@@ -84,9 +84,9 @@ noncomputable def foldVerifier
   OracleVerifier
     oSpec
     (Statement F num_vars degZ degX × Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
-    (OracleStatementPre domain)
+    (OracleStatement domain)
     (Statement F (num_vars - num_sumcheck_rounds) degZ degX)
-    (OracleStatementPre domain')
+    (OracleStatement domain')
     (foldPSpec domain domain' num_sumcheck_rounds num_queries) :=
     letI Pythia := Oracle oSpec domain domain' num_sumcheck_rounds num_queries
     {
@@ -124,9 +124,9 @@ noncomputable def foldVerifier
 
       outputOracle := Sum.inr {
         materializeOutput challenges oracles messages oracleIdx := match oracleIdx with
-          | .CodeWord => messages ⟨0, rfl⟩
+          | OracleIdx.CodeWord => messages ⟨0, rfl⟩
         simulateOutputQuery challenges := ⟨fun query => match query with
-          | ⟨.CodeWord, x⟩ => OracleComp.queryBind
+          | ⟨0, x⟩ => OracleComp.queryBind
             (Sum.inr (Sum.inr ⟨⟨0, rfl⟩, x⟩))
             (fun result => do return result)⟩
         simulateOutputQuery_eq := by

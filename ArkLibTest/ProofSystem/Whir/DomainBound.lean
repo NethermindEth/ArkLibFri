@@ -32,7 +32,7 @@ noncomputable example {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
       (Statement F 1 degZ degX) (wordSlot F 2).bundle
       (SumcheckStatement F 1 degZ degX 0) (wordSlot F 3).bundle
       (codeSwitchProtocolSpec F 2 3 t)
-      (WitnessPreSumcheck F 1) (WitnessPreSumcheck F 1) :=
+      (Witness F 1) (Witness F 1) :=
   codeSwitch domain domain' t
 
 noncomputable example {num_vars log_order degZ degX : ℕ} [NeZero degZ] [NeZero degX]

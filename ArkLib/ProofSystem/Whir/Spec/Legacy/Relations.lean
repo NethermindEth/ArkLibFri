@@ -30,11 +30,11 @@ def relationPre
     (δ : ℝ≥0) :
     Set
       (
-        (Statement F num_vars degZ degX × ∀ i, OracleStatementPre domain i) ×
-        WitnessPreSumcheck F num_vars
+        (Statement F num_vars degZ degX × ∀ i, OracleStatement domain i) ×
+        Witness F num_vars
       ) :=
   { ⟨⟨statement, oracleStatement⟩, _⟩ |
-    δᵣ(oracleStatement .CodeWord, code domain statement) ≤ δ }
+    δᵣ(oracleStatement OracleIdx.CodeWord, code domain statement) ≤ δ }
 
 
 def relationMid
@@ -47,15 +47,15 @@ def relationMid
         (
           (Statement F num_vars degZ degX ×
             Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds) ×
-          ∀ i, OracleStatementPre domain i
+          ∀ i, OracleStatement domain i
         ) ×
-        WitnessPreSumcheck F num_vars
+        Witness F num_vars
       ) :=
   { ⟨⟨⟨statement, sumcheckStatement⟩, oracleStatement⟩, _⟩ |
     δᵣ(
       ProximityGap.iteratedFoldWord
         domain
-        (oracleStatement .CodeWord)
+        (oracleStatement OracleIdx.CodeWord)
         num_sumcheck_rounds
         sumcheckStatement.challenges,
       ReedSolomon.constrainedCode
@@ -97,9 +97,9 @@ def relationLastRound
         (
           (StatementRound F num_vars degZ degX params.num_sumcheck_rounds (Fin.last round) ×
             Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds) ×
-          ∀ i, OracleStatementPre domainRound i
+          ∀ i, OracleStatement domainRound i
         ) ×
-        WitnessPreSumcheck F remaining_vars
+        Witness F remaining_vars
       ) :=
   relationMid
     (domains.domain params.num_whir_rounds)
@@ -124,9 +124,9 @@ def relationFinal
         (
           (StatementRound F num_vars degZ degX params.num_sumcheck_rounds (Fin.last round) ×
             Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds) ×
-          ∀ i, OracleStatementPre domainRound i
+          ∀ i, OracleStatement domainRound i
         ) ×
-        WitnessPreSumcheck F remaining_vars
+        Witness F remaining_vars
       ) :=
   Set.univ
 

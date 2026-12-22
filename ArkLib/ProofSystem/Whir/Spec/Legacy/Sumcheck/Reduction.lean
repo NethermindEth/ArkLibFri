@@ -27,13 +27,13 @@ noncomputable def sumcheckReduction
   OracleReduction
     oSpec
     (StmtIn := Statement F num_vars degZ degX)
-    (OStmtIn := OracleStatementPre domain)
-    (WitIn := WitnessPreSumcheck F num_vars)
+    (OStmtIn := OracleStatement domain)
+    (WitIn := Witness F num_vars)
     (StmtOut := (Statement F num_vars degZ degX) ×
       (Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
     )
-    (OStmtOut := OracleStatementPre domain)
-    (WitOut := WitnessPreSumcheck F num_vars)
+    (OStmtOut := OracleStatement domain)
+    (WitOut := Witness F num_vars)
     (Sumcheck.Spec.pSpec F (deg := degZ + degX) num_sumcheck_rounds) :=
   (sumcheckRounds oSpec F (booleanDomain F) num_vars (degZ + degX) num_sumcheck_rounds).liftContext
     (OracleContext.sumcheckLens domain num_vars num_sumcheck_rounds)

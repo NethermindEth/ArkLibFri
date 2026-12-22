@@ -33,11 +33,11 @@ def output
 where
   outputOracle := Sum.inr {
     materializeOutput _ oracleStatement _ oracleIdx := match oracleIdx with
-      | .CodeWord => oracleStatement .CodeWord
+      | OracleIdx.CodeWord => oracleStatement OracleIdx.CodeWord
     simulateOutputQuery _ := ⟨fun query =>
       let ⟨queryIdx, queryData⟩ := query
       match queryIdx with
-        | .CodeWord => OracleComp.queryBind (Sum.inr (Sum.inl ⟨.CodeWord, queryData⟩)) (pure ·)⟩
+        | OracleIdx.CodeWord => OracleComp.queryBind (Sum.inr (Sum.inl ⟨OracleIdx.CodeWord, queryData⟩)) (pure ·)⟩
     simulateOutputQuery_eq _ _ _ q := by
       obtain ⟨queryIdx, queryData⟩ := q
       fin_cases queryIdx

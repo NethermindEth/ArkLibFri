@@ -18,22 +18,22 @@ namespace Whir.Spec.OracleStatement
 
 /-- Query the codeword at the `i`-th point of the evaluation domain. -/
 def queryCodeword
-  {F : Type} [Field F] [DecidableEq F]
-  {log_order : ℕ}
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  (i : Fin (2 ^ log_order)) :
-  OracleComp [OracleStatementPre domain]ₒ F :=
-  OracleComp.queryBind (spec := [OracleStatementPre domain]ₒ)
-    ⟨.CodeWord, i⟩ (fun y => pure y)
+    {F : Type} [Field F] [DecidableEq F]
+    {log_order : ℕ}
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (i : Fin (2 ^ log_order)) :
+    OracleComp [OracleStatement domain]ₒ F :=
+  OracleComp.queryBind (spec := [OracleStatement domain]ₒ)
+    ⟨OracleIdx.CodeWord, i⟩ (fun y => pure y)
 
 lemma simulateQ_queryCodeword
-  {F : Type} [Field F] [DecidableEq F]
-  {log_order : ℕ}
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  (oStmt : ∀ idx, OracleStatementPre domain idx)
-  (i : Fin (2 ^ log_order)) :
-  simulateQ (OracleInterface.simOracle0 (OracleStatementPre domain) oStmt)
-    (queryCodeword domain i) = pure (oStmt .CodeWord i) :=
+    {F : Type} [Field F] [DecidableEq F]
+    {log_order : ℕ}
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (oStmt : ∀ idx, OracleStatement domain idx)
+    (i : Fin (2 ^ log_order)) :
+    simulateQ (OracleInterface.simOracle0 (OracleStatement domain) oStmt)
+      (queryCodeword domain i) = pure (oStmt OracleIdx.CodeWord i) :=
   rfl
 
 open MvPolynomial in
@@ -71,26 +71,26 @@ noncomputable def evalSumcheckPolynomial
   {num_vars degZ degX : ℕ}
   (statement : Statement F num_vars degZ degX)
   (point : Fin num_vars → F) :
-  OracleComp [OracleStatementPre domain]ₒ F := do
+  OracleComp [OracleStatement domain]ₒ F := do
   let word ← (Vector.finRange (2 ^ log_order)).mapM (queryCodeword domain)
   return (sumcheckPolynomial domain statement word.get).val.eval point
 
 lemma simulateQ_evalSumcheckPolynomial
-  {F : Type} [Field F] [DecidableEq F]
-  {log_order : ℕ}
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  {num_vars degZ degX : ℕ}
-  (statement : Statement F num_vars degZ degX)
-  (oStmt : ∀ idx, OracleStatementPre domain idx)
-  (point : Fin num_vars → F) :
-  simulateQ (OracleInterface.simOracle0 (OracleStatementPre domain) oStmt)
-    (evalSumcheckPolynomial domain statement point) =
-  pure ((sumcheckPolynomial domain statement
-    (oStmt .CodeWord)).val.eval point) := by
+    {F : Type} [Field F] [DecidableEq F]
+    {log_order : ℕ}
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    {num_vars degZ degX : ℕ}
+    (statement : Statement F num_vars degZ degX)
+    (oStmt : ∀ idx, OracleStatement domain idx)
+    (point : Fin num_vars → F) :
+    simulateQ (OracleInterface.simOracle0 (OracleStatement domain) oStmt)
+      (evalSumcheckPolynomial domain statement point) =
+    pure ((sumcheckPolynomial domain statement
+    (oStmt OracleIdx.CodeWord)).val.eval point) := by
   rw [evalSumcheckPolynomial, simulateQ_bind, Utils.simulateQ_vector_mapM_of_pure _ _ _
     (simulateQ_queryCodeword domain oStmt)]
-  have hword : (Vector.map (oStmt .CodeWord)
-      (Vector.finRange (2 ^ log_order))).get = oStmt .CodeWord := by
+  have hword : (Vector.map (oStmt OracleIdx.CodeWord)
+      (Vector.finRange (2 ^ log_order))).get = oStmt OracleIdx.CodeWord := by
     funext i
     simp [Vector.get_eq_getElem]
   simp [hword]
@@ -110,10 +110,10 @@ noncomputable def sumcheckExecutableLens
     (Statement F num_vars degZ degX) ×
     (Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
   )
-  (OuterOStmtIn := OracleStatementPre domain)
+  (OuterOStmtIn := OracleStatement domain)
   (InnerOStmtIn := Sumcheck.Spec.OracleStatement F num_vars (degZ + degX))
   (InnerOStmtOut := Sumcheck.Spec.OracleStatement F num_vars (degZ + degX))
-  (OuterOStmtOut := OracleStatementPre domain)
+  (OuterOStmtOut := OracleStatement domain)
 where
   -- Create the sumcheck starting statement from the whir statement
   projStmt whirStatement := {
@@ -122,7 +122,7 @@ where
   }
   -- The sumcheck polynomial is decoded from the codeword and composed with the weight polynomial
   materializeInput whirStatement whirOStatement _ :=
-    sumcheckPolynomial domain whirStatement (whirOStatement .CodeWord)
+    sumcheckPolynomial domain whirStatement (whirOStatement OracleIdx.CodeWord)
 
   -- An evaluation of the sumcheck polynomial reads the whole codeword
   simulateInput whirStatement :=
@@ -136,12 +136,12 @@ where
     (whirStatementIn, sumcheckStatementOut)
 
   materializeOutput whirOracle _ idx := match idx with
-    | .CodeWord => whirOracle .CodeWord
+    | OracleIdx.CodeWord => whirOracle OracleIdx.CodeWord
 
   simulateOutput := ⟨fun query =>
     let ⟨queryIdx, queryData⟩ := query
     let bindQuery := match queryIdx with
-      | .CodeWord => Sum.inl ⟨.CodeWord, queryData⟩
+      | OracleIdx.CodeWord => Sum.inl ⟨OracleIdx.CodeWord, queryData⟩
     OracleComp.queryBind bindQuery (fun x => do
       return (cast (by fin_cases queryIdx; rfl) x)
     )⟩

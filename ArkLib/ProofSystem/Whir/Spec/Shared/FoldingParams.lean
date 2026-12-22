@@ -49,8 +49,8 @@ abbrev OracleStatementRound {F : Type} [Field F] [DecidableEq F] {num_vars num_r
     {params : FoldingParams num_vars}
     (domains : Domains F params)
     (round : Fin num_rounds)
-    (idx : OracleIdxPre) : Type :=
-  OracleStatementPre (domains.domain round.val) idx
+    (idx : OracleIdx) : Type :=
+  OracleStatement (domains.domain round.val) idx
 
 /-- `|Lᵢ^(2^kᵢ)| ≥ 2^(mᵢ₊₁)` when `|L₀| ≥ 2^m`. -/
 lemma numVarsRec_le_subdomainRec_aux {num_vars log_order : ℕ} (h : num_vars ≤ log_order)

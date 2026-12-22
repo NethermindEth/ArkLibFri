@@ -38,9 +38,9 @@ noncomputable def verifierFinal
   OracleVerifier
     (oSpec := oSpec)
     (StmtIn := whirStatement × sumcheckStatement)
-    (OStmtIn := OracleStatementPre domainRound)
+    (OStmtIn := OracleStatement domainRound)
     (StmtOut := whirStatement × sumcheckStatement)
-    (OStmtOut := OracleStatementPre domainRound)
+    (OStmtOut := OracleStatement domainRound)
     (pSpec :=
       pSpecFinal
         F
@@ -63,7 +63,7 @@ noncomputable def verifierFinal
         foldAtPointRec
           ω
           (fun i => OptionT.mk (OracleComp.queryBind
-            (Sum.inr (Sum.inl ⟨.CodeWord, i⟩))
+            (Sum.inr (Sum.inl ⟨OracleIdx.CodeWord, i⟩))
             (fun y => pure (some y))))
           αs
           (Nat.lt_succ_iff.mp
