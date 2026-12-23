@@ -180,7 +180,8 @@ example := readZook_jointRun (R := F) (M := F) (St₀ := Unit) (Ch := Ch) (dₘ 
 
 run_cmd do
   for decl in [``Whir.Zook.readZook_jointRun, ``Whir.Zook.zook_hvzk, ``Whir.Zook.zook_zeroKnowledge,
-      ``Whir.Zook.stageView_stage, ``Whir.Zook.readTail_runTail] do
+      ``Whir.Zook.inputQueries_zookViewSimulator, ``Whir.Zook.stageView_stage,
+      ``Whir.Zook.readTail_runTail] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

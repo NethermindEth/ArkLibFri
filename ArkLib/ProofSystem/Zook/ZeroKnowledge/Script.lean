@@ -20,6 +20,8 @@ knowledge of the script follows.
 * `readZook`: the verifier's view and its queries to the input oracle, read from a transcript of
   the script and the input word. The view contains symbols of the input word, and the transcript
   contains only the positions.
+* `inputQueries`: the queries to the input word and their answers, read from an output of either
+  experiment.
 * `zookScript`: the joint run of the script under uniform challenges as an `Execution`.
 * `zookViewSimulator`: the simulator of the verifier's view.
 * `scriptInput`: a fresh input of the script, with uniform randomness as one vector.
@@ -28,6 +30,8 @@ knowledge of the script follows.
 
 * `readZook_jointRun`: the reading of the joint run of `zook` and the view and the queries of
   `zookExecution` have the same distribution, for every statement, input word and witness.
+* `inputQueries_zookViewSimulator`: the queries to the input word in the simulated view are the
+  queries of the simulator, with their answers.
 * `zook_zeroKnowledge`: zero knowledge of the protocol `zook` (Theorem 10.2 of [CFW26]). The real
   experiment runs the script `zook`, and the bound is on a total variation distance.
 * `zook_hvzk`: zero knowledge of the script `zook` (Theorem 10.2 of [CFW26]), with the simulator
@@ -188,6 +192,23 @@ def readZook (N : ℕ) (y : ι 0 → BHypercube (K 0) → Fin w → M)
         (K (i + 1)) (d + 2) (t i) (tood i)) N
       (q := baseProtocolSpec R M (BHypercube (K N) → Fin w → M) (ι N) Ch
         (2 ^ K N * ℓ N + 2 ^ K N * a N) (2 ^ K N * (p dₘ (d + 2) + r N)) (t N)) tr))
+
+/-- The queries to the input word and their answers, `(Q_y, a_y)` in Definition 4.1 of [CFW26], in
+an output of either experiment of `zook_zeroKnowledge`. With at least one stage, the queries are
+those of the first code switch to the output oracle of the first sumcheck. That oracle is computed
+from the input word, so the view records them with the symbols of the input word. Without stages,
+they are the queries of the base case, which are listed next to the view. -/
+def inputQueries : (N : ℕ) →
+    TailView ι (fun i ↦ BHypercube (K i) → Fin w → M)
+        (fun i ↦ CompView (SumcheckView M Ch (K i) d) (ι i) (BHypercube (K i) → Fin w → M)
+          (SwitchView M (Dood i) (Dze i) (tood i)) (t i))
+        (fun i ↦ BaseView R M (BHypercube (K i) → Fin w → M) Ch (2 ^ K i * ℓ i + 2 ^ K i * a i)
+          (2 ^ K i * (p dₘ (d + 2) + r i)) (t i)) (fun _ ↦ 0) t N 0 ×
+      (Fin (tailQueries (fun _ ↦ 0) t N 0) → ι 0) ×
+      (Fin (tailQueries (fun _ ↦ 0) t N 0) → BHypercube (K 0) → Fin w → M) →
+    (Fin (t 0) → ι 0) × (Fin (t 0) → BHypercube (K 0) → Fin w → M)
+  | 0, o => o.2
+  | _ + 1, o => o.1.1.2.1
 
 variable [SampleableType Ch] [SampleableType R] [∀ i, SampleableType (ι i)]
   [∀ i, SampleableType (Dood i)] [∀ i, SampleableType (Dze i)]
@@ -363,6 +384,42 @@ def zookViewSimulator
   (zookSimulator (Ch := Ch) N m Enc h_dim zeood ze S₀ simC simze noDistinguisher).mapOutput
     Prod.fst
 
+omit [DecidableEq M] [∀ i, SampleableType (Dood i)]
+  [∀ i, SampleableType (Rows R (K i) (r i))] in
+/-- The queries to the input word in the output of `zookViewSimulator` are the simulator's own
+queries `Q`, with the answers `ay` that it received, as Definition 4.3 of [CFW26] requires. This
+holds for every output that the simulator can produce, from every state. -/
+theorem inputQueries_zookViewSimulator
+    (N : ℕ) (m : Fin dₘ → M)
+    (Enc : ∀ i, MessageWithRandomness R (ℓ i) (a i) (p dₘ (d + 2)) (r i) →ₗ[Rᵐᵒᵖ]
+      (ι i → Fin w → M))
+    (h_dim : ∀ i, ℓ i + a i + p dₘ (d + 2) + r i + rood i =
+      2 ^ K (i + 1) * ℓ (i + 1) + 2 ^ K (i + 1) * a (i + 1))
+    (zeood : ∀ i, Dood i →
+      Matrix (Fin (tood i)) (Fin (ℓ i + a i + p dₘ (d + 2) + r i + rood i)) M)
+    (ze : ∀ i, Dze i → Matrix (Fin (1 + tood i + t i * w)) (Fin 1) R)
+    (S₀ : ⟨M{2 ^ K 0 * ℓ 0 + 2 ^ K 0 * a 0}|(St₀))
+    (simC : ∀ i, (Fin (t i) → ι i) → ProbComp (Fin (t i) → Fin w → M))
+    (simze : ∀ i, ProbComp (Dood i × (Fin (tood i) → M))) :
+    let sim := zookViewSimulator (Ch := Ch) N m Enc h_dim zeood ze S₀ simC simze
+    let sel := tailSel (q := t) (bs := fun _ ↦ 0) (bb := t) (fun _ ↦ Fin.elim0) (fun _ ↦ id) N 0
+    ∀ s Q ay, ∀ view ∈ support (sim.decide s Q ay),
+      inputQueries N (view, (fun i ↦ Q (sel i)), fun i ↦ ay (sel i)) = (Q, ay) := by
+  intro sim sel s Q ay view h_view
+  cases N with
+  | zero => rfl
+  | succ N =>
+    -- the output is a projection of that of the first sumcheck simulator, which returns `(Q, ay)`
+    have h_map {α β : Type} {g : α → β} {oa : ProbComp α} {b : β} (h : b ∈ support (g <$> oa)) :
+        ∃ v ∈ support oa, g v = b := by
+      rwa [support_map] at h
+    obtain ⟨_, h₁, rfl⟩ := h_map h_view
+    obtain ⟨_, h₂, rfl⟩ := h_map h₁
+    obtain ⟨_, h₃, rfl⟩ := h_map h₂
+    obtain ⟨_, -, h₄⟩ := (mem_support_bind_iff _ _ _).mp h₃
+    obtain rfl := (mem_support_pure_iff _ _).mp h₄
+    rfl
+
 /-- **Zero knowledge of the protocol `zook`** (Theorem 10.2 of [CFW26]), stated on its script. Let
 `x` be a statement and `f` a message for which the claim is true. Draw uniform randomness `rand`,
 and let the input word `y` be the encoding of `f` under `rand`.
@@ -371,11 +428,18 @@ and let the input word `y` be the encoding of `f` under `rand`.
   witness `(f, rand)`, with uniform challenges. The output is the view of the verifier, its queries
   to `y`, and their answers.
 * In the ideal experiment `zookViewSimulator` gets `x` and the symbols of `y` at `t 0` uniform
-  positions. The queries of the verifier are among these positions, as `tailSel` selects them.
+  positions. The output has the same form.
 
-The two outputs are at total variation distance at most
-`∑ᵢ (2^{Kᵢ} ζᵢ + 2^{Kᵢ₊₁} ζᵢ₊₁ + ζzeᵢ)`, the sum over the stages `i < N`. The hypotheses are those
-of `zookExecution_hvzk`.
+There are two conclusions:
+
+* The two outputs are at total variation distance at most
+  `∑ᵢ (2^{Kᵢ} ζᵢ + 2^{Kᵢ₊₁} ζᵢ₊₁ + ζzeᵢ)`, the sum over the stages `i < N`.
+* The queries to `y` and the answers in the output of the ideal experiment, read with
+  `inputQueries`, are exactly the queries of the simulator and their answers.
+
+With at least one stage, the view contains the queries to `y`, and the list of queries next to it
+is empty. Without stages, that list holds the queries, and `tailSel` selects all positions of the
+simulator. The hypotheses are those of `zookExecution_hvzk`.
 
 The theorem does not state the running time of the simulator, whereas Definition 4.3 of [CFW26] asks
 for a polynomial-time one. The bound holds without this restriction, since it is on a statistical
@@ -406,6 +470,8 @@ theorem zook_zeroKnowledge
         (n := ℓ i + a i + p dₘ (d + 2) + r i)
         (zeood i) (simze i) (ζze i))
     (x : M × St₀) (f : Fin (2 ^ K 0 * ℓ 0 + 2 ^ K 0 * a 0) → R) (h_x : ⟪S₀ x.2 0, f⟫ = x.1) :
+    let sim := zookViewSimulator (Ch := Ch) N m Enc h_dim zeood ze S₀ simC simze
+    let sel := tailSel (q := t) (bs := fun _ ↦ 0) (bb := t) (fun _ ↦ Fin.elim0) (fun _ ↦ id) N 0
     discreteTVDist
       (do
         let rand ← $ᵗ (Fin ((K 0 + 1) * p dₘ (d + 2) + 2 ^ K 0 * r 0) → R)
@@ -418,14 +484,18 @@ theorem zook_zeroKnowledge
       (do
         let rand ← $ᵗ (Fin ((K 0 + 1) * p dₘ (d + 2) + 2 ^ K 0 * r 0) → R)
         let y := Enc_C_flat' (k := K 0) (Enc 0) f rand
-        let sim := zookViewSimulator (Ch := Ch) N m Enc h_dim zeood ze S₀ simC simze
         let s ← sim.init x
         let Q ← $ᵗ (Fin (t 0) → ι 0)
         let view ← sim.decide s Q fun i ↦ y (Q i)
-        let sel := tailSel (q := t) (bs := fun _ ↦ 0) (bb := t) (fun _ ↦ Fin.elim0)
-          (fun _ ↦ id) N 0
         pure (view, (fun i ↦ Q (sel i)), fun i ↦ y (Q (sel i)))) ≤
-      ∑ i ∈ Finset.range N, (2 ^ K i * ζ i + (2 ^ K (i + 1) * ζ (i + 1) + ζze i)) := by
+      ∑ i ∈ Finset.range N, (2 ^ K i * ζ i + (2 ^ K (i + 1) * ζ (i + 1) + ζze i)) ∧
+    ∀ (y : ι 0 → BHypercube (K 0) → Fin w → M) s Q,
+      ∀ view ∈ support (sim.decide s Q fun i ↦ y (Q i)),
+        inputQueries N (view, (fun i ↦ Q (sel i)), fun i ↦ y (Q (sel i))) =
+          (Q, fun i ↦ y (Q i)) := by
+  intro sim sel
+  refine ⟨?_, fun y s Q ↦ inputQueries_zookViewSimulator N m Enc h_dim zeood ze S₀ simC simze s Q
+    fun i ↦ y (Q i)⟩
   have h := (zook_hvzk N h_Ch h_d m h_m Enc h_dim zeood ze h_central_ze S₀ simC ζ h_zk h_zk_base
     simze ζze h_ze noDistinguisher x f h_x).tvDist_view_le
   simp only [scriptInput, freshInput, bind_assoc, pure_bind, zookScript,
