@@ -1444,6 +1444,7 @@ public import ArkLib.ProofSystem.Whir.Spec.Shared.Utils
 public import ArkLib.ProofSystem.Whir.Weight
 public import ArkLib.ProofSystem.Zook.Defs
 public import ArkLib.ProofSystem.Zook.Interaction.Base
+public import ArkLib.ProofSystem.Zook.Interaction.BaseKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitch
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitchKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitchSoundness
@@ -1459,6 +1460,7 @@ public import ArkLib.ProofSystem.Zook.Interaction.SumcheckKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.SumcheckRoundKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.SumcheckSoundness
 public import ArkLib.ProofSystem.Zook.Shared.Base
+public import ArkLib.ProofSystem.Zook.Shared.BaseKnowledge
 public import ArkLib.ProofSystem.Zook.Shared.Bounds
 public import ArkLib.ProofSystem.Zook.Shared.ClaimPoly
 public import ArkLib.ProofSystem.Zook.Shared.CodeSwitch
