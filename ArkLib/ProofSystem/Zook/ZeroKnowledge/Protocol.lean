@@ -34,9 +34,11 @@ zero knowledge of `Enc N` under uniform randomness, as [CFW26] does.
 
 `zookExecution` is a probabilistic computation that restates the honest run of the script `zook`
 of `Interaction/Protocol.lean`. It calls the prover's functions of the scripts
-(`honestRoundPoly`, `foldWitness`), but it is not derived from the script: no theorem relates it
-to `Choreo.jointRun`. The witness of an execution holds the randomness as a mask and the seeds of
-the rows, and the witness of a script holds it as one vector; `maskSeed` is the bijection.
+(`honestRoundPoly`, `foldWitness`), but it is not derived from the script. `readZook_jointRun` of
+`ZeroKnowledge/Script.lean` proves that the joint run of the script under uniform challenges has
+the distribution of the view and the queries of `zookExecution`, and `zook_hvzk` states zero
+knowledge for the script. The witness of an execution holds the randomness as a mask and the seeds
+of the rows, and the witness of a script holds it as one vector; `maskSeed` is the bijection.
 
 ## References
 

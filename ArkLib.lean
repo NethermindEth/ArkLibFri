@@ -1493,6 +1493,10 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Honest
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Interleave
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Masking
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Protocol
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Script
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptChain
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptRounds
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptStage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Stage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Sumcheck
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View

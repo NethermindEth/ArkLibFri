@@ -19,7 +19,8 @@ what the verifier sees, the verifier's queries to the input oracle, the output s
 witness, and the data `under` from which each symbol of the output oracle is computed. A query to
 the output oracle at `q` reads `under q`, so the extended view records `under` at the queried
 positions. An `Execution` is written down for each reduction: it is not derived from the `Choreo`
-script of the reduction.
+script of the reduction. `ZeroKnowledge/Script.lean` proves for ZOOK that the two have the same
+distribution.
 
 In a composition, the queries of the second verifier to the intermediate oracle are part of the
 view (`CompView`), with the data under them. When the intermediate oracle is computed from the

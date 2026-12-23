@@ -26,6 +26,9 @@ have the same distribution.
 
 ## Main statements
 
+* `Choreo.withDraw_uniformDraw_message`, `Choreo.withDraw_uniformDraw_oracle`,
+  `Choreo.withDraw_uniformDraw_challenge`, `Choreo.withDraw_uniformDraw_drawRootChal`: a joint run
+  under uniform challenges, one step at a time.
 * `Choreo.withDraw_uniformDraw_bindPath`: the joint run of a composition under uniform challenges.
 * `Choreo.withDraw_repeatUp`, `Choreo.withDraw_repeatDown`: the joint run of a loop is the joint
   runs of its rounds, followed by that of its tail.
@@ -44,6 +47,80 @@ namespace Interactive.Choreo
 
 open Interaction
 open PFunctor FreeM OracleComp
+
+/-! ### Programs under a challenge sampler -/
+
+section steps
+
+variable {α β : Type} {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePoly0}
+
+/-- `withDraw` commutes with `bind`. -/
+theorem withDraw_bind {p : FreeM P Unit} (draw : Sampler roles p)
+    (oa : OracleComp (unifSpec + challengeSpec roles p) α)
+    (f : α → OracleComp (unifSpec + challengeSpec roles p) β) :
+    withDraw draw (oa >>= f) = withDraw draw oa >>= fun a => withDraw draw (f a) :=
+  simulateQ_bind _ _ _
+
+/-- `withDraw` of a constant program. -/
+theorem withDraw_pure {p : FreeM P Unit} (draw : Sampler roles p) (a : α) :
+    withDraw draw (pure a) = pure a :=
+  simulateQ_pure _ _
+
+/-- A program that samples only coins does not depend on the challenge sampler. -/
+theorem withDraw_liftUnif {m : Mode} {p : m.Tree} (draw : Sampler m.roles p) (oa : ProbComp α) :
+    withDraw draw (liftUnif oa) = oa :=
+  (QueryImpl.simulateQ_simulateQ_eq_of_apply (impl := QueryImpl.id' unifSpec)
+    (fun q => simulateQ_spec_query _ (Sum.inl q)) oa).trans (simulateQ_id' _)
+
+/-- A program of a child protocol runs with the part of the sampler that belongs to the child. -/
+theorem withDraw_liftChalChild {a : P.A} {next : P.B a → FreeM P Unit}
+    (draw : Sampler roles (.liftBind a next)) (b : P.B a)
+    (oa : OracleComp (unifSpec + challengeSpec roles (next b)) α) :
+    withDraw draw (simulateQ (liftChalChild roles b) oa) =
+      withDraw (fun c => draw (ChallengeNode.child b c)) oa :=
+  QueryImpl.simulateQ_simulateQ_eq_of_apply (fun t => by
+    rcases t with q | c
+    · exact simulateQ_spec_query _ (Sum.inl q)
+    · exact simulateQ_spec_query _ (Sum.inr (ChallengeNode.child b c))) oa
+
+variable {X C : Type}
+
+/-- After a message, the rest runs with the uniform sampler of the rest. -/
+theorem withDraw_uniformDraw_message {rest : X → OracleProtocolSpec}
+    [∀ x, HasUniformChallenges (rest x)] (x : X)
+    (oa : OracleComp (unifSpec + challengeSpec oracleRoles (rest x)) α) :
+    withDraw (roles := oracleRoles) (uniformDraw (OracleProtocolSpec.message X rest))
+      (simulateQ (liftChalMessage .oracle x) oa) = withDraw (uniformDraw (rest x)) oa :=
+  withDraw_liftChalChild (roles := oracleRoles) (a := .message X) (next := rest) _ x oa
+
+variable {rest : OracleProtocolSpec} [HasUniformChallenges rest]
+
+/-- After an oracle message, the rest runs with the uniform sampler of the rest. -/
+theorem withDraw_uniformDraw_oracle {I : OracleInterface X}
+    (oa : OracleComp (unifSpec + challengeSpec oracleRoles rest) α) :
+    withDraw (roles := oracleRoles) (uniformDraw (OracleProtocolSpec.oracle X I rest))
+      (simulateQ liftChalOracle oa) = withDraw (uniformDraw rest) oa :=
+  withDraw_liftChalChild (roles := oracleRoles) (a := .oracle X I) (next := fun _ => rest) _ () oa
+
+variable [SampleableType C]
+
+/-- After a challenge, the rest runs with the uniform sampler of the rest. -/
+theorem withDraw_uniformDraw_challenge
+    (oa : OracleComp (unifSpec + challengeSpec oracleRoles rest) α) :
+    withDraw (roles := oracleRoles) (uniformDraw (OracleProtocolSpec.challenge C rest))
+      (simulateQ (liftChalChallenge .oracle) oa) = withDraw (uniformDraw rest) oa :=
+  withDraw_liftChalChild (roles := oracleRoles) (a := .challenge C) (next := fun _ => rest) _ () oa
+
+/-- The challenge at the root of a protocol is uniform. -/
+theorem withDraw_uniformDraw_drawRootChal :
+    withDraw (roles := oracleRoles) (uniformDraw (OracleProtocolSpec.challenge C rest))
+      (drawRootChal .oracle) = ($ᵗ C) :=
+  simulateQ_spec_query (QueryImpl.id' unifSpec +
+      (⟨uniformDraw (OracleProtocolSpec.challenge C rest)⟩ :
+        QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.challenge C rest)) ProbComp))
+    (Sum.inr ⟨.inl ⟨⟩, rfl⟩)
+
+end steps
 
 /-! ### Uniform challenges -/
 
@@ -133,6 +210,7 @@ theorem withDraw_repeatUp : (n : ℕ) → {q : m.Tree} →
       simp only [bind, withDraw_jointRunAux_bindPath, runRounds, _root_.map_bind, bind_assoc,
         LawfulMonad.pure_bind, LawfulApplicative.map_pure, Generic.Transcript.split_append]
       rfl
+
 /-- `Fin.cons_snoc_eq_snoc_cons` for families of types. -/
 private theorem snoc_cons_dep {n : ℕ} {α : Fin (n + 2) → Type} (a : α 0)
     (q : (i : Fin n) → α i.castSucc.succ) (b : α (Fin.last (n + 1))) :

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Julian Sutherland
 -/
 
+import ArkLib.ProofSystem.Zook.ZeroKnowledge.Script
 import ArkLibTest.ProofSystem.Zook.Interaction.Protocol
 
 /-!
@@ -48,6 +49,14 @@ The simulators of the encodings and of the out-of-domain zero-evader are paramet
 simulators: the simulator of the base case computes the mask word from the answer that it is
 given.
 
+## The view of the script
+
+`scriptView` runs the script `zook` with fixed challenges and reads the verifier's view from the
+transcript with `readZook`. For `ε = 3` and `γ = 4` its sumcheck part is the one computed above.
+The view passes both checks on the true claim `2`, and fails the sum check on the claim `3`. An
+example instantiates `readZook_jointRun` at the fixture. A check with `Lean.collectAxioms` covers
+the theorems about the script.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -64,11 +73,6 @@ def execution :=
     (ι := fun _ ↦ Fin 7) (Dood := fun _ ↦ F) (Dze := fun _ ↦ F) (K := dimK) (ℓ := dimℓ)
     (a := dimA) (r := fun _ ↦ 1) (rood := fun _ ↦ 1) (tood := fun _ ↦ 1) (t := fun _ ↦ 1)
     1 m (fun i ↦ rs (dimℓ i) (dimA i) 1) dim_eq zeood ze S₀
-
-/-- A distinguisher that makes no query. -/
-def noDistinguisher : UniformQuery Unit Unit Unit 0 Unit Unit where
-  init _ := pure ()
-  decide _ _ _ := pure ()
 
 /-- The simulator of ZOOK with one stage on the fixture. The simulators of the encodings and of
 the out-of-domain zero-evader answer uniformly. -/
@@ -148,5 +152,37 @@ def simulatedRun (μ : F) (s : ℕ) : View :=
 #guard_msgs in
 #eval ((List.range 4).map fun s ↦ checks 3 (honestRun 3 s).1,
   (List.range 7).all fun s ↦ checks 3 (simulatedRun 3 s) == (true, true))
+
+/-! ### The view of the script -/
+
+/-- The verifier's view of a run of the script on the claim `μ` with the challenges `c`. -/
+def scriptView (μ : F) (c : Challenges) : View :=
+  let out := (simulateQ (countingCoins + zookChallenges c)
+    (Interactive.Choreo.jointRun ProtocolTest.zookScript (μ, ()) word₀ (msg₀, rand₀))).run 0
+  (readZook (R := F) (M := F) (Ch := Ch) (dₘ := 1) (d := 1) (w := 1) (ι := fun _ ↦ Fin 7)
+    (Dood := fun _ ↦ F) (Dze := fun _ ↦ F) (K := dimK) (ℓ := dimℓ) (a := dimA) (r := fun _ ↦ 1)
+    (tood := fun _ ↦ 1) (t := fun _ ↦ 1) 1 word₀ out.1.1).1
+
+/-- info: (5, 3, 4, [3, 4, 1]) -/
+#guard_msgs in
+#eval sumcheckData (scriptView 2 ⟨3, 4, 4, 5, 6, 2, 3⟩)
+
+/-- info: ((true, true), false, true) -/
+#guard_msgs in
+#eval (checks 2 (scriptView 2 challenges₀), checks 3 (scriptView 3 challenges₀))
+
+example := readZook_jointRun (R := F) (M := F) (St₀ := Unit) (Ch := Ch) (dₘ := 1) (d := 1) (w := 1)
+  (ι := fun _ ↦ Fin 7) (Dood := fun _ ↦ F) (Dze := fun _ ↦ F) (K := dimK) (ℓ := dimℓ)
+  (a := dimA) (r := fun _ ↦ 1) (rood := fun _ ↦ 1) (tood := fun _ ↦ 1) (t := fun _ ↦ 1)
+  1 m (fun i ↦ rs (dimℓ i) (dimA i) 1) dim_eq zeood ze S₀ (2, ()) word₀ (msg₀, rand₀)
+
+/-! ### Axioms -/
+
+run_cmd do
+  for decl in [``Whir.Zook.readZook_jointRun, ``Whir.Zook.zook_hvzk, ``Whir.Zook.zook_zeroKnowledge,
+      ``Whir.Zook.stageView_stage, ``Whir.Zook.readTail_runTail] do
+    for ax in ← Lean.collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unexpected axiom {ax} in {decl}"
 
 end Whir.Zook.ZeroKnowledgeTest
