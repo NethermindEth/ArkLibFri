@@ -11,9 +11,9 @@ public import ArkLib.Interactive.Choreo.Completeness
 # Monad laws of `Choreo.bind` on the denotations
 
 This module proves the monad laws of `Choreo.bind` on three meanings of a script. The three
-meanings are its evaluation (`Choreo.eval`), its oracle verifier, and the possible outcomes of its
-joint run (`Choreo.jointRunAux`). The unit is `Choreo.done x (OracleMap.id _)`, which outputs `x`
-and keeps the oracles.
+meanings are its evaluation (`Choreo.eval`), its oracle verifier, and its joint run
+(`Choreo.jointRunAux`). The laws of the joint run are also stated for its possible outcomes. The
+unit is `Choreo.done x (OracleMap.id _)`, which outputs `x` and keeps the oracles.
 
 The protocol indices of the two sides are generally not definitionally equal.
 `s.bind fun y => done y _` runs on `FreeM.append p fun _ => .pure ()`. The two bracketings of a
@@ -33,24 +33,29 @@ no transcript conversion: `FreeM.append (.pure ()) fun _ => p` is `p` by definit
 * `Choreo.eq_of_mem_support_jointRunAux`: an accepted joint run outputs the prover's claim.
 * Left unit: `Choreo.eval_done_bind`, `Choreo.jointRunAux_done_bind` (an equality of joint runs,
   stronger than equality of supports) and `Choreo.oracleVerifier_done_bind_agrees`.
-* Right unit: `Choreo.eval_bind_done`, `Choreo.append_mem_support_jointRunAux_bind_done_iff` and
+* Right unit: `Choreo.eval_bind_done`, `Choreo.jointRunAux_bind_done` (an equality of programs),
+  `Choreo.append_mem_support_jointRunAux_bind_done_iff` and
   `Choreo.oracleVerifier_bind_done_decisionOn`.
-* Associativity: `Choreo.eval_bind_assoc`, `Choreo.append_mem_support_jointRunAux_bind_assoc_iff`
-  and `Choreo.oracleVerifier_bind_assoc_decisionOn`.
+* Associativity: `Choreo.eval_bind_assoc`, `Choreo.withDraw_bind_assoc` (an equality of joint runs
+  under any challenge samplers), `Choreo.append_mem_support_jointRunAux_bind_assoc_iff` and
+  `Choreo.oracleVerifier_bind_assoc_decisionOn`.
 
 ## Implementation notes
 
-The support characterization is proved by induction on the first script. The joint run lifts each
-sub-run into the challenge oracle of the composed protocol by a lift that answers every query,
-which keeps the support. The right unit needs `Choreo.eq_of_mem_support_jointRunAux`: the unit
-recomputes the verdict as `if ok then some claim else none`, which equals the verdict of the inner
-run only on its possible outcomes.
+The support characterization, the right unit and associativity of the joint run follow from
+`Choreo.jointRunAux_bindPath`, the law for the joint run of a composition in `Completeness.lean`.
+The right unit needs `Choreo.eq_of_mem_support_jointRunAux`: the unit recomputes the verdict as
+`if ok then some claim else none`, which equals the verdict of the inner run only on its possible
+outcomes.
 
 The right-unit and associativity laws for the oracle verifier are stated with `decisionOn` on
 appended transcripts. An `OracleVerifier.Agrees` form needs the two verifiers on one protocol
-index, and the two indices are not definitionally equal. Equality of the distributions of the
-joint runs, beyond their supports, is intended, not existing. It needs the distribution law for
-the joint run of `bindPath` that `Completeness.lean` names as missing.
+index, and the two indices are not definitionally equal.
+
+The two sides of associativity query the challenges of different protocols, so their joint runs are
+not programs over the same oracles. `Choreo.withDraw_bind_assoc` samples the challenges of the
+three parts, and compares the two distributions through `Choreo.reassoc`, which moves the brackets
+of a transcript.
 -/
 
 @[expose] public section
@@ -61,11 +66,6 @@ open Interaction
 open PFunctor FreeM OracleComp
 
 /-! ### The verdict of a joint run -/
-
-/-- The verdict `if b then some x else none` is present exactly when `b` holds. -/
-private theorem isSome_ite_some_none' {α : Type} (b : Bool) (x : α) :
-    (if b = true then some x else none).isSome = b := by
-  cases b <;> rfl
 
 /-- **An accepted joint run outputs the prover's claim.** On every possible outcome of a joint
 run, an accepted verdict is the output statement and output oracle data that the prover
@@ -149,131 +149,10 @@ theorem mem_support_jointRunAux_bindPath_iff : {m : Mode} → {c : OracleScope} 
       ∃ o₁ ∈ support (s₁.jointRunAux pState d ok),
         ∃ o₂ ∈ support ((s₂ o₁.1.path o₁.2.1.1.1).jointRunAux o₁.2.1.2 o₁.2.1.1.2
             o₁.2.2.isSome),
-          obs = ⟨Generic.Transcript.append p₁ p₂ o₁.1 o₂.1, o₂.2⟩
-  | _, _, _, _, _, _, _, _, _, _, _, .finish oo dec, s₂, q, d, ok, obs => by
-      simp only [bindPath, jointRunAux, jointRunAux_mapBundle, mem_support_pure_iff,
-        exists_eq_left, isSome_ite_some_none']
-      exact ⟨fun h => ⟨obs, h, rfl⟩, fun ⟨o₂, h, he⟩ => he ▸ h⟩
-  | .plain, _, _, _, _, _, _, _, _, _, _, .send X msg k, s₂, pState, d, ok, obs => by
-      constructor
-      · intro hobs
-        simp only [bindPath, jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalMessage, mem_support_pure_iff] at hobs
-        obtain ⟨⟨x, p'⟩, hx, res, hres, rfl⟩ := hobs
-        obtain ⟨o₁, h₁, o₂, h₂, rfl⟩ := (mem_support_jointRunAux_bindPath_iff (k x)
-          (fun path => s₂ ⟨x, path⟩) p' d ok res).1 hres
-        refine ⟨⟨⟨x, o₁.1⟩, o₁.2.1, o₁.2.2⟩, ?_, o₂, h₂, rfl⟩
-        simp only [jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalMessage, mem_support_pure_iff]
-        exact ⟨⟨x, p'⟩, hx, o₁, h₁, rfl⟩
-      · rintro ⟨o₁, h₁, o₂, h₂, rfl⟩
-        simp only [jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalMessage, mem_support_pure_iff] at h₁
-        obtain ⟨⟨x, p'⟩, hx, r, hr, rfl⟩ := h₁
-        have ih := (mem_support_jointRunAux_bindPath_iff (k x) (fun path => s₂ ⟨x, path⟩) p' d
-          ok ⟨Generic.Transcript.append _ _ r.1 o₂.1, o₂.2⟩).2 ⟨r, hr, o₂, h₂, rfl⟩
-        simp only [bindPath, jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalMessage, mem_support_pure_iff]
-        exact ⟨⟨x, p'⟩, hx, _, ih, rfl⟩
-  | .oracle, _, _, _, _, _, _, _, _, _, _, .send X msg k, s₂, pState, d, ok, obs => by
-      constructor
-      · intro hobs
-        simp only [bindPath, jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalMessage, mem_support_pure_iff] at hobs
-        obtain ⟨⟨x, p'⟩, hx, res, hres, rfl⟩ := hobs
-        obtain ⟨o₁, h₁, o₂, h₂, rfl⟩ := (mem_support_jointRunAux_bindPath_iff (k x)
-          (fun path => s₂ ⟨x, path⟩) p' d ok res).1 hres
-        refine ⟨⟨⟨x, o₁.1⟩, o₁.2.1, o₁.2.2⟩, ?_, o₂, h₂, rfl⟩
-        simp only [jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalMessage, mem_support_pure_iff]
-        exact ⟨⟨x, p'⟩, hx, o₁, h₁, rfl⟩
-      · rintro ⟨o₁, h₁, o₂, h₂, rfl⟩
-        simp only [jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalMessage, mem_support_pure_iff] at h₁
-        obtain ⟨⟨x, p'⟩, hx, r, hr, rfl⟩ := h₁
-        have ih := (mem_support_jointRunAux_bindPath_iff (k x) (fun path => s₂ ⟨x, path⟩) p' d
-          ok ⟨Generic.Transcript.append _ _ r.1 o₂.1, o₂.2⟩).2 ⟨r, hr, o₂, h₂, rfl⟩
-        simp only [bindPath, jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalMessage, mem_support_pure_iff]
-        exact ⟨⟨x, p'⟩, hx, _, ih, rfl⟩
-  | .oracle, c, _, _, _, _, _, _, _, _, _, .sendOracle X I msg k, s₂, pState, d, ok, obs => by
-      constructor
-      · intro hobs
-        simp only [bindPath, jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalOracle, mem_support_pure_iff] at hobs
-        obtain ⟨⟨x, p'⟩, hx, res, hres, rfl⟩ := hobs
-        obtain ⟨o₁, h₁, o₂, h₂, rfl⟩ := (mem_support_jointRunAux_bindPath_iff
-          (k (OracleMap.snd c.bundle (OracleBundle.of X I))) (fun path => s₂ ⟨⟨⟩, path⟩) p'
-          (d, x) ok res).1 hres
-        refine ⟨⟨⟨x, o₁.1⟩, o₁.2.1, o₁.2.2⟩, ?_, o₂, h₂, rfl⟩
-        simp only [jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalOracle, mem_support_pure_iff]
-        exact ⟨⟨x, p'⟩, hx, o₁, h₁, rfl⟩
-      · rintro ⟨o₁, h₁, o₂, h₂, rfl⟩
-        simp only [jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalOracle, mem_support_pure_iff] at h₁
-        obtain ⟨⟨x, p'⟩, hx, r, hr, rfl⟩ := h₁
-        have ih := (mem_support_jointRunAux_bindPath_iff
-          (k (OracleMap.snd c.bundle (OracleBundle.of X I))) (fun path => s₂ ⟨⟨⟩, path⟩) p'
-          (d, x) ok ⟨Generic.Transcript.append _ _ r.1 o₂.1, o₂.2⟩).2 ⟨r, hr, o₂, h₂, rfl⟩
-        simp only [bindPath, jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalOracle, mem_support_pure_iff]
-        exact ⟨⟨x, p'⟩, hx, _, ih, rfl⟩
-  | .plain, _, _, _, _, _, _, _, _, _, _, .challenge C k, s₂, pState, d, ok, obs => by
-      constructor
-      · intro hobs
-        simp only [bindPath, jointRunAux, mem_support_bind_iff, support_drawRootChal,
-          support_simulateQ_liftChalChallenge, mem_support_pure_iff] at hobs
-        obtain ⟨ch, -, res, hres, rfl⟩ := hobs
-        obtain ⟨o₁, h₁, o₂, h₂, rfl⟩ := (mem_support_jointRunAux_bindPath_iff (k ch)
-          (fun path => s₂ ⟨⟨⟩, path⟩) pState d ok res).1 hres
-        refine ⟨⟨⟨ch, o₁.1⟩, o₁.2.1, o₁.2.2⟩, ?_, o₂, h₂, rfl⟩
-        simp only [jointRunAux, mem_support_bind_iff, support_drawRootChal,
-          support_simulateQ_liftChalChallenge, mem_support_pure_iff]
-        exact ⟨ch, Set.mem_univ _, o₁, h₁, rfl⟩
-      · rintro ⟨o₁, h₁, o₂, h₂, rfl⟩
-        simp only [jointRunAux, mem_support_bind_iff, support_drawRootChal,
-          support_simulateQ_liftChalChallenge, mem_support_pure_iff] at h₁
-        obtain ⟨ch, -, r, hr, rfl⟩ := h₁
-        have ih := (mem_support_jointRunAux_bindPath_iff (k ch) (fun path => s₂ ⟨⟨⟩, path⟩)
-          pState d ok ⟨Generic.Transcript.append _ _ r.1 o₂.1, o₂.2⟩).2 ⟨r, hr, o₂, h₂, rfl⟩
-        simp only [bindPath, jointRunAux, mem_support_bind_iff, support_drawRootChal,
-          support_simulateQ_liftChalChallenge, mem_support_pure_iff]
-        exact ⟨ch, Set.mem_univ _, _, ih, rfl⟩
-  | .oracle, _, _, _, _, _, _, _, _, _, _, .challenge C k, s₂, pState, d, ok, obs => by
-      constructor
-      · intro hobs
-        simp only [bindPath, jointRunAux, mem_support_bind_iff, support_drawRootChal,
-          support_simulateQ_liftChalChallenge, mem_support_pure_iff] at hobs
-        obtain ⟨ch, -, res, hres, rfl⟩ := hobs
-        obtain ⟨o₁, h₁, o₂, h₂, rfl⟩ := (mem_support_jointRunAux_bindPath_iff (k ch)
-          (fun path => s₂ ⟨⟨⟩, path⟩) pState d ok res).1 hres
-        refine ⟨⟨⟨ch, o₁.1⟩, o₁.2.1, o₁.2.2⟩, ?_, o₂, h₂, rfl⟩
-        simp only [jointRunAux, mem_support_bind_iff, support_drawRootChal,
-          support_simulateQ_liftChalChallenge, mem_support_pure_iff]
-        exact ⟨ch, Set.mem_univ _, o₁, h₁, rfl⟩
-      · rintro ⟨o₁, h₁, o₂, h₂, rfl⟩
-        simp only [jointRunAux, mem_support_bind_iff, support_drawRootChal,
-          support_simulateQ_liftChalChallenge, mem_support_pure_iff] at h₁
-        obtain ⟨ch, -, r, hr, rfl⟩ := h₁
-        have ih := (mem_support_jointRunAux_bindPath_iff (k ch) (fun path => s₂ ⟨⟨⟩, path⟩)
-          pState d ok ⟨Generic.Transcript.append _ _ r.1 o₂.1, o₂.2⟩).2 ⟨r, hr, o₂, h₂, rfl⟩
-        simp only [bindPath, jointRunAux, mem_support_bind_iff, support_drawRootChal,
-          support_simulateQ_liftChalChallenge, mem_support_pure_iff]
-        exact ⟨ch, Set.mem_univ _, _, ih, rfl⟩
-  | _, _, _, _, _, _, _, _, _, _, _, .proverUpdate step k, s₂, pState, d, ok, obs => by
-      simp only [bindPath, jointRunAux, mem_support_bind_iff, support_liftUnif]
-      constructor
-      · rintro ⟨p', hp', hobs⟩
-        obtain ⟨o₁, h₁, o₂, h₂, he⟩ :=
-          (mem_support_jointRunAux_bindPath_iff k s₂ p' d ok obs).1 hobs
-        exact ⟨o₁, ⟨p', hp', h₁⟩, o₂, h₂, he⟩
-      · rintro ⟨o₁, ⟨p', hp', h₁⟩, o₂, h₂, he⟩
-        exact ⟨p', hp', (mem_support_jointRunAux_bindPath_iff k s₂ p' d ok obs).2
-          ⟨o₁, h₁, o₂, h₂, he⟩⟩
-  | _, _, _, _, _, _, _, _, _, _, _, .verifierRun prog k, s₂, pState, d, ok, obs => by
-      simp only [bindPath, jointRunAux]
-      exact mem_support_jointRunAux_bindPath_iff _ s₂ pState d _ obs
+          obs = ⟨Generic.Transcript.append p₁ p₂ o₁.1 o₂.1, o₂.2⟩ := by
+  intro m c Mid Out P Q R StmtMid StmtOut p₁ p₂ s₁ s₂ pState d ok obs
+  simp only [jointRunAux_bindPath, mem_support_bind_iff, support_simulateQ_liftFst,
+    support_simulateQ_liftSnd, mem_support_pure_iff]
 
 /-- **The possible outcomes of `bindPath`, on an appended transcript.** Consider an outcome whose
 transcript is `Generic.Transcript.append p₁ p₂ tr₁ tr₂`. It is possible for the joint run of
@@ -383,7 +262,7 @@ theorem eval_bind_done (s : Choreo m c Mid P Q StmtMid p) (d : c.bundle.Data)
   simp only [eval, VerifierComp.eval_pure, List.append_nil]
   rfl
 
-/-- **Right unit, joint run.** Consider an outcome whose transcript is a transcript of `s`
+/-- **Right unit, possible outcomes.** Consider an outcome whose transcript is a transcript of `s`
 followed by the empty transcript. It is possible for the joint run of `s` followed by `done y`
 exactly when the same outcome without the empty suffix is possible for `s`. -/
 theorem append_mem_support_jointRunAux_bind_done_iff (s : Choreo m c Mid P Q StmtMid p)
@@ -407,6 +286,25 @@ theorem append_mem_support_jointRunAux_bind_done_iff (s : Choreo m c Mid P Q Stm
     have hv := verdict_eq_of_mem_support_jointRunAux s pState d ok _ h
     dsimp only at hv
     rw [show (OracleMap.id Mid).f dd = dd from rfl, ← hv]
+
+/-- **Right unit, joint run.** The joint run of `s` followed by `done y` is the joint run of `s`,
+with the empty transcript appended. `liftFst` sends the challenge queries of `s` to the composed
+protocol. This is an equality of programs. -/
+theorem jointRunAux_bind_done (s : Choreo m c Mid P Q StmtMid p) (pState : P)
+    (d : c.bundle.Data) (ok : Bool) :
+    (s.bind fun y => done y (OracleMap.id Mid)).jointRunAux pState d ok =
+      (fun o => ⟨Generic.Transcript.append p (fun _ => (.pure ⟨⟩ : m.Tree)) o.1 ⟨⟩, o.2⟩) <$>
+        simulateQ (liftFst m.roles p fun _ => (.pure ⟨⟩ : m.Tree)) (s.jointRunAux pState d ok) := by
+  rw [bind, jointRunAux_bindPath, map_eq_bind_pure_comp]
+  refine OracleComp.bind_congr_of_forall_mem_support _ fun o ho => ?_
+  rw [support_simulateQ_liftFst] at ho
+  simp only [jointRunAux, VerifierComp.eval_pure, List.all_nil, Bool.and_true, simulateQ_pure,
+    LawfulMonad.pure_bind, Function.comp_apply]
+  rw [show (OracleMap.id Mid).f o.2.1.1.2 = o.2.1.1.2 from rfl]
+  have hv := verdict_eq_of_mem_support_jointRunAux s pState d ok o ho
+  exact congrArg (fun v => pure
+    (⟨Generic.Transcript.append p (fun _ => (.pure ⟨⟩ : m.Tree)) o.1 ⟨⟩, o.2.1, v⟩ : Outcome
+      m.roles _ (fun _ => (StmtMid × Mid.Data) × Q) (StmtMid × Mid.Data))) hv.symm
 
 end rightUnit
 
@@ -442,9 +340,10 @@ theorem eval_bind_assoc (s₁ : Choreo m c Mid₁ P Q T₁ p₁)
           (Generic.Transcript.append p₂ (fun _ => p₃) tr₂ tr₃)) := by
   simp only [eval_bind, List.append_assoc]
 
-/-- **Associativity, joint run.** An outcome with the transcript `(tr₁ ++ tr₂) ++ tr₃` is possible
-for the joint run of `(s₁.bind s₂).bind s₃` exactly when the same outcome with the transcript
-`tr₁ ++ (tr₂ ++ tr₃)` is possible for the joint run of `s₁.bind fun y => (s₂ y).bind s₃`. -/
+/-- **Associativity, possible outcomes.** An outcome with the transcript `(tr₁ ++ tr₂) ++ tr₃` is
+possible for the joint run of `(s₁.bind s₂).bind s₃` exactly when the same outcome with the
+transcript `tr₁ ++ (tr₂ ++ tr₃)` is possible for the joint run of
+`s₁.bind fun y => (s₂ y).bind s₃`. -/
 theorem append_mem_support_jointRunAux_bind_assoc_iff (s₁ : Choreo m c Mid₁ P Q T₁ p₁)
     (s₂ : T₁ → Choreo m (.base Mid₁) Mid₂ Q R T₂ p₂)
     (s₃ : T₂ → Choreo m (.base Mid₂) Out R S T₃ p₃) (pState : P) (d : c.bundle.Data)
@@ -463,6 +362,36 @@ theorem append_mem_support_jointRunAux_bind_assoc_iff (s₁ : Choreo m c Mid₁ 
     exact ⟨o₁, h₁, o₁₂, h₂, h₃⟩
   · rintro ⟨o₁, h₁, o₁₂, h₂, h₃⟩
     exact ⟨o₁₂, ⟨o₁, h₁, h₂⟩, h₃⟩
+
+/-- Move the brackets of a transcript of three parts: `(tr₁ ++ tr₂) ++ tr₃` becomes
+`tr₁ ++ (tr₂ ++ tr₃)`. -/
+def reassoc (tr : Generic.Transcript m.roles ((p₁.append fun _ => p₂).append fun _ => p₃)) :
+    Generic.Transcript m.roles (p₁.append fun _ => p₂.append fun _ => p₃) :=
+  let t := Generic.Transcript.split _ (fun _ => p₃) tr
+  let u := Generic.Transcript.split p₁ (fun _ => p₂) t.1
+  Generic.Transcript.append p₁ (fun _ => p₂.append fun _ => p₃) u.1
+    (Generic.Transcript.append p₂ (fun _ => p₃) u.2 t.2)
+
+/-- **Associativity, joint run.** Let `d₁`, `d₂` and `d₃` sample the challenges of the three
+parts. The joint run of `(s₁.bind s₂).bind s₃`, with the brackets of its transcript moved, is that
+of `s₁.bind fun y => (s₂ y).bind s₃`. It is stated under samplers because the two joint runs query
+the challenges of different protocols. -/
+theorem withDraw_bind_assoc (d₁ : Sampler m.roles p₁) (d₂ : Sampler m.roles p₂)
+    (d₃ : Sampler m.roles p₃) (s₁ : Choreo m c Mid₁ P Q T₁ p₁)
+    (s₂ : T₁ → Choreo m (.base Mid₁) Mid₂ Q R T₂ p₂)
+    (s₃ : T₂ → Choreo m (.base Mid₂) Out R S T₃ p₃) (pState : P) (d : c.bundle.Data) (ok : Bool) :
+    (fun o => (⟨reassoc o.1, o.2⟩ : Outcome m.roles _ (fun _ => (T₃ × Out.Data) × S)
+        (T₃ × Out.Data))) <$>
+      withDraw (combineDraw m.roles (p₁.append fun _ => p₂) (fun _ => p₃)
+        (combineDraw m.roles p₁ (fun _ => p₂) d₁ fun _ => d₂) fun _ => d₃)
+        (((s₁.bind s₂).bind s₃).jointRunAux pState d ok) =
+    withDraw (combineDraw m.roles p₁ (fun _ => p₂.append fun _ => p₃) d₁
+        fun _ => combineDraw m.roles p₂ (fun _ => p₃) d₂ fun _ => d₃)
+      ((s₁.bind fun y => (s₂ y).bind s₃).jointRunAux pState d ok) := by
+  simp only [bind, withDraw_jointRunAux_bindPath, _root_.map_bind, bind_assoc,
+    LawfulMonad.pure_bind, LawfulApplicative.map_pure]
+  refine bind_congr fun o₁ => bind_congr fun o₂ => bind_congr fun o₃ => ?_
+  simp only [reassoc, Generic.Transcript.split_append]
 
 end assoc
 

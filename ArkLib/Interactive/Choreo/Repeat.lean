@@ -64,7 +64,8 @@ unfolding, up to the order in which the definitions unfold. Peeling the first ro
 (`repeatUp (n + 1) body tail` as `body 0` in front of a loop over the other rounds) would need
 associativity of `FreeM.append` on protocol indices, which holds only up to a cast. The library
 states the composition laws for the loop round by round, from the back, and has no front-peel
-equation (intended, not existing).
+equation for scripts (intended, not existing). `Choreo.runRounds_succ_front` in
+`RunDistribution.lean` is the front-peel equation for the joint runs of the rounds.
 
 `repeatDown` needs no accumulator. `repeatDown (n + 1) body tail` runs round `body (Fin.last n)`
 and then the loop `repeatDown n` of the other rounds, which ends with the tail. The round

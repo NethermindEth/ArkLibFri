@@ -262,23 +262,28 @@ line can therefore call it, as `checkedSumcheck` and `zeroCheck` do.
 
 `ArkLib/Interactive/Choreo/BindLaws.lean` proves the monad laws of `Choreo.bind` with the unit
 `Choreo.done x (OracleMap.id _)`. It proves each law for `eval`, for the oracle verifier and for
-the possible outcomes of the joint run. Left unit holds as equality of `eval` and of
-`jointRunAux`, and as `OracleVerifier.Agrees`. Right unit and associativity hold on transcripts
-built with `Generic.Transcript.append`, with `decisionOn` for the oracle verifier. The composed
-protocols are propositionally equal (`FreeM.append_assoc` and the right unit of free-monad bind),
-but their indices are generally not definitionally equal. The laws therefore need a transcript
-correspondence. No statement contains a cast. The joint-run laws rest on
-`mem_support_jointRunAux_bindPath_iff`, an exact characterization of the possible outcomes of a
-`bindPath` joint run.
+the joint run. Left unit holds as equality of `eval` and of `jointRunAux`, and as
+`OracleVerifier.Agrees`. For `eval`, the oracle verifier and the possible outcomes, right unit and
+associativity hold on transcripts built with `Generic.Transcript.append`, with `decisionOn` for the
+oracle verifier. The composed protocols are propositionally equal (`FreeM.append_assoc` and the
+right unit of free-monad bind), but their indices are generally not definitionally equal. The laws therefore need a transcript
+correspondence. No statement contains a cast.
+
+The laws of the joint run also hold for its distribution. They rest on `jointRunAux_bindPath`
+(`Completeness.lean`): the joint run of `s₁.bindPath s₂` is that of `s₁` followed by that of `s₂`.
+It is an equality of programs, so it holds for every challenge oracle. Right unit
+(`jointRunAux_bind_done`) is an equality of programs too. The two sides of associativity query the
+challenges of different protocols, so `withDraw_bind_assoc` states it under challenge samplers of
+the three parts. `mem_support_jointRunAux_bindPath_iff` characterizes the possible outcomes of a
+`bindPath` joint run and is a corollary. `RunDistribution.lean` states the law for uniform
+challenges and for loops.
 
 The following are intended, not existing:
 
 - a plain-mode bridge from `Choreo.verifier (liftContext s L)` to `Verifier.liftContext`;
 - an output route over the outer input oracles and the inner output oracles, which a handoff
   that keeps the original tables, like that of the deleted legacy Spartan, would need;
-- a statement lift that depends on the transcript path;
-- the bind laws as equalities of joint-run distributions, which need the distribution law for the
-  joint run of `bindPath` that `Completeness.lean` names as missing.
+- a statement lift that depends on the transcript path.
 
 ## Alternatives considered
 

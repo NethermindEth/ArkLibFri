@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 import ArkLib.Interactive.Choreo.Notation
 import ArkLib.Interactive.Choreo.Completeness
+import ArkLib.Interactive.Choreo.RunDistribution
 import ArkLib.Interactive.Choreo.Soundness
 
 /-!
@@ -30,7 +31,9 @@ import ArkLib.Interactive.Choreo.Soundness
 
 Section 1a checks that a public line may reuse the name of the statement that a later `run` or
 `repeat` line reads. Section 4a runs a loop of two rounds and a tail, with an update that depends
-on the order of the challenges. It checks the error that the loop theorem puts at each challenge.
+on the order of the challenges. It also computes the joint run of that loop with a fixed sampler for
+each round, and applies `Choreo.withDraw_repeatUp` to it under uniform challenges. It checks the
+error that the loop theorem puts at each challenge.
 Section 4b builds the uniform sampler of a loop from evidence for its rounds only. It also builds
 the uniform sampler of a loop of zero rounds over any family from the tail's evidence. Section 4c
 checks that `repeat downward` lines expand to `Choreo.repeatDown`, and runs a loop that counts
@@ -455,6 +458,42 @@ abbrev digits234 : OracleTranscript threeDigits :=
 
 example : ((digitLoop 1).eval () digits234).2.1 = 1234 := by decide
 
+/-- The joint run of the digit loop from `1`, when round `0` draws `2`, round `1` draws `3` and the
+tail draws `4`. -/
+def digitRun : ProbComp ((((ℕ × OracleBundle.empty.Data) × Unit) ×
+    Option (ℕ × OracleBundle.empty.Data))) :=
+  (fun o => (splitLoop (m := .oracle) (p := fun _ => digitProtocolSpec) 2 o.1, o.2).2) <$>
+    withDraw (roles := oracleRoles)
+      (repeatNodes (p := fun _ => digitProtocolSpec) 2 digitProtocolSpec
+        (fun i c => match c with
+          | ⟨.inl _, _⟩ => pure (![(2 : Fin 8), 3] i)
+          | ⟨.inr ⟨_, n⟩, _⟩ => n.elim)
+        (fun c => match c with
+          | ⟨.inl _, _⟩ => pure (4 : Fin 8)
+          | ⟨.inr ⟨_, n⟩, _⟩ => n.elim))
+      ((digitLoop 1).jointRunAux () () true)
+
+-- Each round uses its own sampler, and the rounds run in order.
+example : digitRun = pure (((1234, ()), ()), some (1234, ())) := by
+  rfl
+
+/-- Under uniform challenges, the joint run of the digit loop is the joint runs of its two rounds,
+followed by that of the tail. -/
+example (c : ℕ) :
+    (fun o => (splitLoop (m := .oracle) (p := fun _ => digitProtocolSpec) 2 o.1, o.2)) <$>
+        withDraw (uniformDraw (repeatProtocolSpec (fun _ => digitProtocolSpec) 2 digitProtocolSpec))
+          ((digitLoop c).jointRunAux () () true) = (do
+      let r ← runRounds (m := .oracle) (T := fun _ => ℕ) (B := fun _ => .empty)
+        (W := fun _ => Unit) (p := fun _ => digitProtocolSpec) 2
+        (fun _ => uniformDraw digitProtocolSpec) (fun i => digitRound i) (((c, ()), ()), true)
+      let o ← withDraw (uniformDraw digitProtocolSpec)
+        ((digitRound 2 r.2.1.1.1).jointRunAux r.2.1.2 r.2.1.1.2 r.2.2)
+      pure ((r.1, o.1), o.2)) := by
+  rw [uniformDraw_repeatProtocolSpec]
+  exact withDraw_repeatUp (m := .oracle) (T := fun _ => ℕ) (B := fun _ => .empty)
+    (W := fun _ => Unit) (p := fun _ => digitProtocolSpec) 2 _ _ (fun i => digitRound i)
+    (digitRound 2) c () () true
+
 /-- The errors at the three challenges, in the order of the run: `10` at round `0`, `11` at
 round `1` and `20` at the tail. -/
 def digitError : ChallengeNode oracleRoles threeDigits → ℝ≥0∞
@@ -861,6 +900,13 @@ run_cmd do
       ``Interactive.Choreo.uniformDraw_repeatProtocolSpec,
       ``Interactive.Choreo.jointRunAux_mapBundle,
       ``Interactive.Choreo.support_jointRunAux_bindPath,
+      ``Interactive.Choreo.jointRunAux_bindPath,
+      ``Interactive.Choreo.experiment_ofStateless_eq_withDraw,
+      ``Interactive.Choreo.withDraw_jointRunAux_bindPath,
+      ``Interactive.Choreo.withDraw_uniformDraw_bindPath,
+      ``Interactive.Choreo.withDraw_repeatUp,
+      ``Interactive.Choreo.withDraw_repeatDown,
+      ``Interactive.Choreo.runRounds_succ_front,
       ``Interactive.Choreo.PerfectlyComplete.completeness,
       ``Interactive.Choreo.PerfectlyComplete.bindPath,
       ``Interactive.Choreo.PerfectlyComplete.bind,
