@@ -40,8 +40,9 @@ verifier of `zook` needs.
 * `Choreo.Public.compile_mapBundle`: the compiled verifier of a script moved along a map.
 * `Choreo.Public.traceOn_compile_bindPath`: the queries of the verifier of a composition.
 * `Choreo.Public.compile_comp`, `Choreo.VerifierComp.traceOn_eq_flatMap`: the compiled verifier
-  along routes that go through a map, and its queries. They express the queries of a part of a
-  composition by the queries of that part on its own.
+  along routes that go through a map, and its queries.
+* `Choreo.Public.traceOn_compile_bindPath_parts`: the queries of the verifier of a composition,
+  by the queries of the verifiers of its two parts on the split view and the routed data.
 -/
 
 @[expose] public section
@@ -130,6 +131,16 @@ theorem pair_comp (h : OracleMap In Mid) (g : OracleMap In Out) (φ : OracleMap 
     (h.pair g).comp φ = (h.comp φ).pair (g.comp φ) :=
   ext' rfl fun q ↦ by
     cases q <;> rfl
+
+/-- The left component of a pair of maps. -/
+theorem fst_comp_pair (h : OracleMap In Mid) (g : OracleMap In Out) :
+    (OracleMap.fst Mid Out).comp (h.pair g) = h :=
+  ext' rfl fun q ↦ by simp [OracleMap.comp, OracleMap.fst, OracleMap.pair]
+
+/-- The right component of a pair of maps. -/
+theorem snd_comp_pair (h : OracleMap In Mid) (g : OracleMap In Out) :
+    (OracleMap.snd Mid Out).comp (h.pair g) = g :=
+  ext' rfl fun q ↦ by simp [OracleMap.comp, OracleMap.snd, OracleMap.pair]
 
 end OracleMap
 
@@ -435,6 +446,90 @@ theorem compile_comp {FullB' : OracleBundle} {c : OracleScope} {p : OracleProtoc
     s.compile v (route.comp φ) (msgs.comp φ) =
       (s.compile v route msgs).mapBundle (c := .base FullB) (c' := .base FullB') φ :=
   compile_comp_aux s φ v route msgs
+
+section Parts
+
+variable {In Mid : OracleBundle} {StmtMid : Type}
+  {p₁ : OracleProtocolSpec} {p₂ : Path p₁ → OracleProtocolSpec}
+
+/-- The input oracles of the prefix, through `prefixRoute`. -/
+theorem fst_comp_prefixRoute (v : ViewTranscript (p₁.append p₂)) :
+    (OracleMap.fst In _).comp (OracleVerifier.prefixRoute (inputOracles := In) v) =
+      OracleMap.fst In (oracleMessageBundle (p₁.append p₂) v.path) := by
+  have h := OracleMap.fst_comp_fst_comp_split (In := In) (splitOracleMessages p₁ p₂ v)
+    (OracleMap.id _)
+  rw [OracleMap.comp_id, OracleMap.comp_id] at h
+  exact h
+
+/-- The oracle messages of the prefix, through `prefixRoute`. -/
+theorem snd_comp_prefixRoute (v : ViewTranscript (p₁.append p₂)) :
+    (OracleMap.snd In _).comp (OracleVerifier.prefixRoute (inputOracles := In) v) =
+      prefixMsgs v (OracleMap.snd In (oracleMessageBundle (p₁.append p₂) v.path)) := by
+  have h := OracleMap.snd_comp_fst_comp_split (In := In) (splitOracleMessages p₁ p₂ v)
+    (OracleMap.id _)
+  rw [OracleMap.comp_id, OracleMap.comp_id] at h
+  exact h
+
+/-- The trace of a compiled verifier moved along a map `φ`, by its trace on the data that `φ`
+gives. -/
+theorem traceOn_mapBundle_eq_flatMap {FullB FullB' : OracleBundle} {α : Type}
+    (φ : OracleMap FullB' FullB) (D : FullB'.Data) (prog : VerifierComp (.base FullB) α) :
+    VerifierComp.traceOn (c := .base FullB') (OracleMap.id FullB') D
+        (prog.mapBundle (c' := .base FullB') φ) =
+      (VerifierComp.traceOn (c := .base FullB) (OracleMap.id FullB) (φ.f D) prog).flatMap fun e ↦
+        (loggedRun (FullB'.answer D) (φ.impl e.1)).2 := by
+  rw [VerifierComp.traceOn_mapBundle (c := .base FullB) (c' := .base FullB'), OracleMap.comp_id]
+  exact VerifierComp.traceOn_eq_flatMap φ D prog
+
+/-- **The queries of the verifier of a composition, by those of its parts.** On a view `v` of the
+appended protocol and oracle data `D`, the verifier of `s₁.bindPath s₂` makes the queries of the
+verifier of `s₁` on the prefix view, each sent through `prefixRoute`. If every check of `s₁`
+holds, it then makes the queries of the verifier of `s₂` on the suffix view, each sent through
+the route that pairs `leafRoute` with the suffix messages. -/
+theorem traceOn_compile_bindPath_parts
+    (s₁ : Public .oracle (.base In) Mid StmtMid p₁)
+    (s₂ : (path : Path p₁) → StmtMid → Public .oracle (.base Mid) Out StmtOut (p₂ path))
+    (v : ViewTranscript (p₁.append p₂))
+    (D : (pathBundle In (p₁.append p₂) v.path).Data) :
+    let FullB := pathBundle In (p₁.append p₂) v.path
+    let v₁ := (Generic.Transcript.split p₁ p₂ v).1
+    let v₂ := (Generic.Transcript.split p₁ p₂ v).2
+    let φ₁ := OracleVerifier.prefixRoute (inputOracles := In) v
+    let prog₁ := s₁.compile v₁ (OracleMap.fst In _) (OracleMap.snd In _)
+    let φ₂ := (s₁.leafRoute v₁ (OracleMap.fst In _)
+      (prefixMsgs v (OracleMap.snd In (oracleMessageBundle (p₁.append p₂) v.path))) D).pair
+      (suffixMsgs v (OracleMap.snd In (oracleMessageBundle (p₁.append p₂) v.path)))
+    VerifierComp.traceOn (c := .base FullB) (OracleMap.id FullB) D
+        ((s₁.bindPath s₂).compile v (OracleMap.fst In _) (OracleMap.snd In _)) =
+      ((VerifierComp.traceOn (c := .base _) (OracleMap.id _) (φ₁.f D) prog₁).flatMap fun e ↦
+          (loggedRun (FullB.answer D) (φ₁.impl e.1)).2) ++
+        if (VerifierComp.eval (c := .base _) (φ₁.f D) prog₁).1.all VerifierCheck.holds then
+          (VerifierComp.traceOn (c := .base _) (OracleMap.id _) (φ₂.f D)
+            ((s₂ v₁.path (VerifierComp.eval (c := .base _) (φ₁.f D) prog₁).2).compile v₂
+              (OracleMap.fst Mid _) (OracleMap.snd Mid _))).flatMap fun e ↦
+            (loggedRun (FullB.answer D) (φ₂.impl e.1)).2
+        else [] := by
+  intro FullB v₁ v₂ φ₁ prog₁ φ₂
+  have h₁ : s₁.compile v₁ (OracleMap.fst In _)
+      (prefixMsgs v (OracleMap.snd In (oracleMessageBundle (p₁.append p₂) v.path))) =
+      prog₁.mapBundle (c := .base _) (c' := .base FullB) φ₁ := by
+    rw [← compile_comp, fst_comp_prefixRoute, snd_comp_prefixRoute]
+  have h₂ : ∀ mid, (s₂ v₁.path mid).compile v₂
+      (s₁.leafRoute v₁ (OracleMap.fst In _)
+        (prefixMsgs v (OracleMap.snd In (oracleMessageBundle (p₁.append p₂) v.path))) D)
+      (suffixMsgs v (OracleMap.snd In (oracleMessageBundle (p₁.append p₂) v.path))) =
+      ((s₂ v₁.path mid).compile v₂ (OracleMap.fst Mid _) (OracleMap.snd Mid _)).mapBundle
+        (c := .base _) (c' := .base FullB) φ₂ := by
+    intro mid
+    rw [← compile_comp, OracleMap.fst_comp_pair, OracleMap.snd_comp_pair]
+  rw [traceOn_compile_bindPath, h₁, traceOn_mapBundle_eq_flatMap, VerifierComp.eval_mapBundle]
+  refine congrArg (_ ++ ·) ?_
+  split_ifs
+  · exact (congrArg (VerifierComp.traceOn (c := .base FullB) (OracleMap.id FullB) D)
+      (h₂ _)).trans (traceOn_mapBundle_eq_flatMap φ₂ D _)
+  · rfl
+
+end Parts
 
 end Public
 end Choreo
