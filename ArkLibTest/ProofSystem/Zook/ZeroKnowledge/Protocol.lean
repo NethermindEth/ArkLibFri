@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Julian Sutherland
 -/
 
-import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptProtocol
+import ArkLib.ProofSystem.Zook.ZeroKnowledge.ZookView
 import ArkLibTest.ProofSystem.Zook.Interaction.Protocol
 
 /-!
@@ -147,11 +147,37 @@ def simulatedRun (μ : F) (s : ℕ) : View :=
 #eval ((List.range 4).map fun s ↦ checks 3 (honestRun 3 s).1,
   (List.range 7).all fun s ↦ checks 3 (simulatedRun 3 s) == (true, true))
 
+/-! ### The view of the verifier
+
+`zookDecode` computes the view of the verifier that the framework compiles from the script, with
+the log of its queries, from an observed view. On a view that passes the sum check the log has
+three queries: one of the code switch to the input word, and two of the base case, to the second
+word and to its mask word. A view that fails the sum check has an empty log, because the verifier
+stops at a failed check. -/
+
+/-- The number of queries in the log that `zookDecode` computes from a view, for the claim `μ`. -/
+def logLength (μ : F) (v : View) : ℕ :=
+  ((zookDecode (R := F) (M := F) (St₀ := Unit) (Ch := Ch) (dₘ := 1) (d := 1) (w := 1)
+    (ι := fun _ ↦ Fin 7) (Dood := fun _ ↦ F) (Dze := fun _ ↦ F) (K := dimK) (ℓ := dimℓ)
+    (a := dimA) (r := fun _ ↦ 1) (rood := fun _ ↦ 1) (tood := fun _ ↦ 1) (t := fun _ ↦ 1)
+    1 m (fun i ↦ rs (dimℓ i) (dimA i) 1) dim_eq zeood ze S₀) (μ, ()) v Fin.elim0 Fin.elim0).2.length
+
+/-- info: ([3, 3, 3], [3, 3, 3]) -/
+#guard_msgs in
+#eval ((List.range 3).map fun s ↦ logLength 2 (honestRun 2 s).1,
+  (List.range 3).map fun s ↦ logLength 2 (simulatedRun 2 s))
+
+/-- info: ([3, 0, 0, 0], [3, 3, 3, 3]) -/
+#guard_msgs in
+#eval ((List.range 4).map fun s ↦ logLength 3 (honestRun 3 s).1,
+  (List.range 4).map fun s ↦ logLength 3 (simulatedRun 3 s))
+
 /-! ### Axioms -/
 
 run_cmd do
-  for ax in ← Lean.collectAxioms ``Zook.zook_hvzk do
-    unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
-      throwError "unexpected axiom {ax} in Zook.zook_hvzk"
+  for thm in [``Zook.zook_hvzk, ``Zook.zook_viewHVZK] do
+    for ax in ← Lean.collectAxioms thm do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unexpected axiom {ax} in {thm}"
 
 end Zook.ZeroKnowledgeTest

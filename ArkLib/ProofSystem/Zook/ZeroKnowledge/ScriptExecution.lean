@@ -16,8 +16,8 @@ derives it from a `Choreo` script: the run is the script's own honest run, and a
 says what the verifier sees of a transcript.
 
 An observation is a parameter, not a consequence of the script. It must contain everything that
-the verifier reads: a zero-knowledge statement for a smaller observation is weaker. No theorem
-here relates an observation to the query log of the script's verifier.
+the verifier reads: a zero-knowledge statement for a smaller observation is weaker.
+`ZeroKnowledge/ScriptView.lean` relates an observation to the view of the script's verifier.
 
 ## Main definitions
 

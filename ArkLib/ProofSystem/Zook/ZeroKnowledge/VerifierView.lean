@@ -37,6 +37,8 @@ This file is not specific to ZOOK. It is here until the interaction layer has a 
 * `Choreo.VerifierComp.loggedRun_run`: the log of a verifier program is `traceOn`.
 * `Choreo.VerifierComp.traceOn_bind`, `traceOn_mapBundle`, `traceOn_ofFn_query`: the trace of a
   bind, of a program moved along an oracle map, and of a family of queries.
+* `loggedRun_eq_of_cover`, `Choreo.VerifierComp.traceOn_eq_of_cover`: a logged run and the trace
+  of a verifier program depend on the oracle data only at the queries that are made.
 * `Choreo.honestView_eq_scriptRun`: the honest view is computed from the honest run.
 * `Choreo.verifierLog_eq_traceOn`: the log of the verifier is the trace of its compiled program.
 -/
@@ -100,6 +102,19 @@ theorem loggedRun_simulateQ {ι' : Type} {spec' : OracleSpec.{0, 0} ι'}
         ih]
       have h_t : (loggedRun impl' (tr t)).1 = impl t := by rw [loggedRun_fst, h]
       simp [h_t]
+
+/-- Locality of a logged run: a second way to answer queries that agrees with the first on every
+query in the log gives the same result and the same log. -/
+theorem loggedRun_eq_of_cover (impl impl' : QueryImpl spec Id) (oa : OracleComp spec α)
+    (h : ∀ e ∈ (loggedRun impl oa).2, impl' e.1 = e.2) :
+    loggedRun impl' oa = loggedRun impl oa := by
+  induction oa using OracleComp.inductionOn with
+  | pure a => simp
+  | query_bind t k ih =>
+      rw [loggedRun_bind, loggedRun_query] at h
+      have h_t : impl' t = impl t := h ⟨t, impl t⟩ (by simp)
+      rw [loggedRun_bind, loggedRun_bind, loggedRun_query, loggedRun_query, h_t,
+        ih (impl t) fun e h_e ↦ h e (by simp [h_e])]
 
 end Log
 
@@ -310,6 +325,37 @@ theorem traceOn_check (route : OracleMap FullB c.bundle) (D : FullB.Data) (name 
     (ok : Bool) : traceOn route D (VerifierComp.check (c := c) name ok) = [] := by
   cases ok <;> rfl
 
+/-- Locality of the trace of a verifier program. If the data `D'` answers every query in the trace
+on `D` as `D` does, the program makes the same queries on `D'`, and it accepts on `D'` exactly
+when it accepts on `D`. If it accepts, it returns the same value. -/
+theorem traceOn_eq_of_cover (route : OracleMap FullB c.bundle) (D D' : FullB.Data) :
+    (prog : VerifierComp c α) →
+    (∀ e ∈ traceOn route D prog, FullB.answer D' e.1 = e.2) →
+    traceOn route D' prog = traceOn route D prog ∧
+      ((prog.eval (route.f D')).1.all VerifierCheck.holds =
+        (prog.eval (route.f D)).1.all VerifierCheck.holds) ∧
+      ((prog.eval (route.f D)).1.all VerifierCheck.holds →
+        (prog.eval (route.f D')).2 = (prog.eval (route.f D)).2)
+  | .pure _, _ => ⟨rfl, rfl, fun _ ↦ rfl⟩
+  | .queryThen (o := o) h q k, h_c => by
+      simp only [traceOn, List.mem_append] at h_c
+      have h_log := loggedRun_eq_of_cover (FullB.answer D) (FullB.answer D')
+        ((h.comp route).impl q) fun e h_e ↦ h_c e (Or.inl h_e)
+      have h_ans : o.I.answer (h.f (route.f D')) q = o.I.answer (h.f (route.f D)) q := by
+        have h₁ := congrArg Prod.fst h_log
+        rw [loggedRun_fst, loggedRun_fst, (h.comp route).law D q, (h.comp route).law D' q] at h₁
+        exact h₁
+      have ih := traceOn_eq_of_cover route D D' (k (o.I.answer (h.f (route.f D)) q))
+        fun e h_e ↦ h_c e (Or.inr h_e)
+      simp only [traceOn, eval, h_ans, h_log]
+      exact ⟨congrArg _ ih.1, ih.2⟩
+  | .checkThen name ok k, h_c => by
+      cases ok
+      · simp [traceOn, eval]
+      · simp only [traceOn, ite_true] at h_c
+        have ih := traceOn_eq_of_cover route D D' k h_c
+        simp only [traceOn, ite_true, eval, List.all_cons]
+        exact ⟨ih.1, congrArg _ ih.2.1, fun h ↦ ih.2.2 (by simpa using h)⟩
 
 end VerifierComp
 

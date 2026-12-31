@@ -16,8 +16,9 @@ Theorem 10.2 of [CFW26] for the script `zook`: `N` stages, then `toBase` and the
 statement is about the honest run of the script itself, with the observation `zookObservation`.
 
 The observation is built from those of the parts: `stageObservation` for each stage and
-`baseObservation` for the base case, joined by `loopObservation`. It is a definition. No theorem
-here relates it to the query log of the script's verifier.
+`baseObservation` for the base case, joined by `loopObservation`. It is a definition.
+`zook_viewHVZK` in `ZeroKnowledge/ZookView.lean` is the statement for the view of the verifier
+that the framework compiles from the script, with the log of its queries.
 
 ## The last code
 
