@@ -1615,6 +1615,10 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Interleave
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.MaskTranscript
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Masking
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Protocol
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptBase
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptCodeSwitch
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptExecution
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptRun
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Stage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Sumcheck
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View
