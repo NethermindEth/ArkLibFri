@@ -54,8 +54,6 @@ the rows, and the witness of a script holds it as one vector; `maskSeed` is the 
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -459,5 +457,3 @@ theorem zookExecution_hvzk
 end Protocol
 
 end Zook
-
-end Whir

@@ -21,8 +21,6 @@ an interleaved word. This map is injective: at the point `b` whose coordinates f
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 variable {R : Type} [Ring R] {k dₘ dₛ : ℕ}
@@ -86,5 +84,3 @@ theorem s_b_injective : Function.Injective (s_b : Mask R k dₘ dₛ → BHyperc
     exact add_right_cancel h_j
 
 end Zook
-
-end Whir

@@ -37,8 +37,6 @@ the rounds (`finalClaim`). They iterate the functions of the script: `honestRoun
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open scoped RightActions
@@ -177,5 +175,3 @@ theorem roundRelation_honestRounds
     exact h_fin
 
 end Zook
-
-end Whir

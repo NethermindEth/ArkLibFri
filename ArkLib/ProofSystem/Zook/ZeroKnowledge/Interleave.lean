@@ -32,8 +32,6 @@ the masks of its rows. The simulator runs the simulator of the encoding once per
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -243,6 +241,3 @@ theorem IsZKEncoding.flat' {Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) 
 end Rows
 
 end Zook
-
-
-end Whir

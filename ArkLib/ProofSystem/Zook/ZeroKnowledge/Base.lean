@@ -27,8 +27,6 @@ to the input oracle.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -127,6 +125,3 @@ theorem baseExecution_hvzk_fresh {Msg Rn : Type} [SampleableType Rn]
   exact baseExecution_hvzk Enc_C sl D μ st _ _ _ (h rnd)
 
 end Zook
-
-
-end Whir

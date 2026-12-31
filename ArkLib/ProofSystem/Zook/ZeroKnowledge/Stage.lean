@@ -27,8 +27,6 @@ code switch is zero-knowledge on every input, so the sumcheck need not have fres
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -127,5 +125,3 @@ theorem stageExecution_hvzk (m : Fin dₘ → M)
     fun _ _ e₁ _ ↦ switchExecution_hvzk enc toMsg zeood ze h_ze h_C' D e₁.stmt _ e₁.wit
 
 end Zook
-
-end Whir

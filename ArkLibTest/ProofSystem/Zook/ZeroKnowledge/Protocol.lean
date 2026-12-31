@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Julian Sutherland
 -/
 
+import ArkLib.ProofSystem.Zook.ZeroKnowledge.Protocol
 import ArkLibTest.ProofSystem.Zook.Interaction.Protocol
 
 /-!
@@ -54,9 +55,9 @@ given.
     Interleaved Codes*][CFW26]
 -/
 
-namespace Whir.Zook.ZeroKnowledgeTest
+namespace Zook.ZeroKnowledgeTest
 
-open OracleComp Whir.Zook.ProtocolTest
+open OracleComp Zook.ProtocolTest
 
 /-- The honest execution of ZOOK with one stage on the fixture. -/
 def execution :=
@@ -149,4 +150,11 @@ def simulatedRun (μ : F) (s : ℕ) : View :=
 #eval ((List.range 4).map fun s ↦ checks 3 (honestRun 3 s).1,
   (List.range 7).all fun s ↦ checks 3 (simulatedRun 3 s) == (true, true))
 
-end Whir.Zook.ZeroKnowledgeTest
+/-! ### Axioms -/
+
+run_cmd do
+  for ax in ← Lean.collectAxioms ``Zook.zookExecution_hvzk do
+    unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+      throwError "unexpected axiom {ax} in Zook.zookExecution_hvzk"
+
+end Zook.ZeroKnowledgeTest

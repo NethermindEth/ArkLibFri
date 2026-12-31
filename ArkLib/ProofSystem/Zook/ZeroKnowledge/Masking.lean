@@ -40,8 +40,6 @@ This gives the bound `2^k ζ_C` of [CFW26], with no factor `2`.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -211,6 +209,3 @@ theorem tvDist_masked_le (μ : ProbComp Qt) (out : Qt → G → W → B) (α : Q
     (h_upper.trans (h_lower.trans (h_transfer.trans (ENNReal.ofReal_le_ofReal h_dist))))
 
 end Zook
-
-
-end Whir

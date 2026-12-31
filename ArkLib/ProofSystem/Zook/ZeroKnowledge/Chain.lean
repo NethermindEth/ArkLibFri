@@ -32,8 +32,6 @@ reduction backwards, by `HVZKOn.comp_fresh`.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -152,5 +150,3 @@ theorem tailExecution_hvzk
 end Chain
 
 end Zook
-
-end Whir

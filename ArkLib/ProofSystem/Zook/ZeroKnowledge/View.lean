@@ -51,8 +51,6 @@ up to a bound.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -378,6 +376,3 @@ theorem HVZKOn.comp_fresh
 end FreshComposition
 
 end Zook
-
-
-end Whir

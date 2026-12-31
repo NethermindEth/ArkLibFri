@@ -27,8 +27,6 @@ queries to the input oracle.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -180,5 +178,3 @@ theorem switchExecution_hvzk
     exact (discreteTVDist.bind_le _ _ _).trans (h_ze _)
 
 end Zook
-
-end Whir

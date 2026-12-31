@@ -38,8 +38,6 @@ columns of `MaskSumcheck.lean`, the second with masks.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open scoped RightActions
@@ -267,5 +265,3 @@ theorem exists_mask_of_consistent {m : Fin dₘ → M}
 end Masks
 
 end Zook
-
-end Whir

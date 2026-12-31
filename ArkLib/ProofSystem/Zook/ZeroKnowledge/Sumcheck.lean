@@ -36,8 +36,6 @@ The masking degree is `dₛ = d + 2`. The execution draws all the challenges at 
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -419,9 +417,3 @@ theorem sumcheckExecution_hvzk (m : Fin dₘ → M)
 end Main
 
 end Zook
-
-
-
-
-
-end Whir

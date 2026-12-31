@@ -28,8 +28,6 @@ efficient.
 
 @[expose] public section
 
-namespace Whir
-
 namespace Zook
 
 open OracleComp
@@ -108,6 +106,3 @@ theorem IsZKEncoding.comap [SampleableType Rn] [SampleableType Mk] [SampleableTy
 end Transport
 
 end Zook
-
-
-end Whir
