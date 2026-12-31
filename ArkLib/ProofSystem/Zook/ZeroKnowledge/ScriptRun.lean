@@ -32,7 +32,8 @@ The file is generic: it does not mention ZOOK. It is here until its place in
   the running verdict, and the output claim is `Choreo.evalClaim` of the transcript.
 * `Choreo.coreRun_bindPath`, `Choreo.scriptRun_bind`: the core run of a composition.
 * `Choreo.coreRun_repeatUp`, `Choreo.scriptRun_repeatUp`: the core run of a loop.
-* `Choreo.repeatSplit_repeatJoin`: splitting the transcript of a loop inverts `repeatJoin`.
+* `Choreo.repeatSplit_repeatJoin`, `Choreo.repeatJoin_repeatSplit`: splitting the transcript of a
+  loop inverts `repeatJoin`.
 * `Choreo.evalClaim_bind`, `Choreo.evalClaim_repeatUp`: the claim of a composition and of a loop
   on a joined transcript.
 * `Choreo.scriptRun_done_bind`: the honest run of a composition whose first script makes no
@@ -333,6 +334,16 @@ theorem repeatSplit_repeatJoin : (n : ℕ) → {q : m.Tree} →
       rw [repeatSplit_repeatJoin n]
       simp only [Generic.Transcript.split_append]
       exact Prod.ext (Fin.snoc_init_self trs) rfl
+
+/-- Joining the transcripts of the rounds and of the tail of a loop gives the transcript back. -/
+theorem repeatJoin_repeatSplit : (n : ℕ) → {q : m.Tree} →
+    (tr : Generic.Transcript m.roles (repeatProtocolSpec p n q)) →
+    repeatJoin n (repeatSplit n tr).1 (repeatSplit n tr).2 = tr
+  | 0, _, _ => rfl
+  | n + 1, q, tr => by
+      simp only [repeatSplit, repeatJoin, Fin.snoc_castSucc, Fin.snoc_last,
+        Generic.Transcript.append_split]
+      exact repeatJoin_repeatSplit n tr
 
 end Split
 

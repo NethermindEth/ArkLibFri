@@ -18,6 +18,7 @@ shows that the observed run has the distribution of the stage of `ZeroKnowledge/
 ## Main definitions
 
 * `stageObservation`: what the verifier sees of a stage.
+* `stagePreVec`: a stage up to the randomness of the next encoding, on the witness of the script.
 
 ## Main statements
 
@@ -25,10 +26,16 @@ shows that the observed run has the distribution of the stage of `ZeroKnowledge/
 * `evalClaim_stage`: the claim of a stage on the transcript of the honest prover.
 * `stage_run_evalDistEq`: the observed run of the script has the distribution of
   `Execution.fresh (stagePre …)`.
+* `stage_run_evalDistEq_fresh`: a stage has fresh output, in the witness types of the script.
+* `evalClaim_stage_snd`: the output word of a stage is the word that the observation records.
+* `stagePreVec_valid`: a stage maps true claims to true claims.
+* `stage_isFreshHVZK`: the stage script is honest-verifier zero-knowledge on true claims and fresh
+  input words.
 
 ## Correspondence with [CFW26]
 
 * `stage_run_evalDistEq`: the honest prover of Theorem 9.12.
+* `stage_isFreshHVZK`: Theorem 9.12, for the script.
 
 ## References
 
@@ -218,6 +225,200 @@ theorem stage_run_evalDistEq [SampleableType (Rows R K' r')]
   rw [h_view]
   simp only [sumcheckStmt, sumcheckWit, sumcheckAns_eq_fold]
   rfl
+
+/-- A stage up to the randomness of the next encoding, on the witness of the script: the
+randomness is one vector, read as a mask and the seeds of the rows. -/
+def stagePreVec (m : Fin dₘ → M) (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St))
+    (h_dim : ℓ + a + p dₘ (d + 2) + r + rood = 2 ^ K' * ℓ' + 2 ^ K' * a')
+    (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + a + p dₘ (d + 2) + r + rood)) M)
+    (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
+    (x : M × St) (y : ι → BHypercube K → Fin w → M) (wit : MaskedWitness R K ℓ a dₘ (d + 2) r) :
+    ProbComp (CompView (SumcheckView M Ch K d) ι (BHypercube K → Fin w → M)
+        (SwitchView M Dood Dze tood) t × (Fin 0 → ι) ×
+      (M × StageState M St R Ch ι Dood Dze K dₘ t tood w) ×
+        (Fin (2 ^ K' * ℓ' + 2 ^ K' * a') → R)) :=
+  stagePre (Ch := Ch) m sl slₐ
+    (fun (G : Fin (ℓ + a + p dₘ (d + 2) + r + rood) → R)
+      (j : Fin (2 ^ K' * ℓ' + 2 ^ K' * a')) ↦ G (Fin.cast h_dim.symm j)) zeood ze x y
+    (wit.1, maskSeed R K dₘ (d + 2) r wit.2)
+
+/-- **A stage has fresh output.** The observed run of the script of a stage has the distribution of
+`Execution.fresh` of `stagePreVec`: the randomness of the next word is used nowhere else. -/
+theorem stage_run_evalDistEq_fresh
+    (m : Fin dₘ → M) (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St))
+    (Enc_C₂ : MessageWithRandomness R ℓ' a' (p dₘ (d + 2)) r' → ι' → «Σ₂»)
+    (h_dim : ℓ + a + p dₘ (d + 2) + r + rood = 2 ^ K' * ℓ' + 2 ^ K' * a')
+    (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + a + p dₘ (d + 2) + r + rood)) M)
+    (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
+    (x : M × St) (y : InterleavedWord ι (Fin w → M) (K + 0))
+    (wit : MaskedWitness R K ℓ a dₘ (d + 2) r) :
+    (scriptExecution (stage (Ch := Ch) m sl slₐ Enc_C₂ h_dim zeood ze) stageObservation
+      (fun _ u ↦ u)).run x y wit =ᵈ
+    (Execution.fresh (stagePreVec (Ch := Ch) (ι := ι) m sl slₐ h_dim zeood ze)
+      (Function.uncurry (Enc_C_flat' (k := K') Enc_C₂))).run x y wit := by
+  obtain ⟨μ, st⟩ := x
+  have h_stage : scriptRun (stage (Ch := Ch) m sl slₐ Enc_C₂ h_dim zeood ze) (μ, st) y wit =
+      scriptRun (p := stageProtocolSpec M «Σ₂» ι ι' Ch Dood Dze K K' (d + 2) t tood)
+        (fun x ↦ (maskRound m x).bind
+        (repeatUp (m := .oracle) (T := fun j ↦ RoundStatement M St Ch j)
+          (B := fun _ ↦ (interleavedSlot ι (Fin w → M) (K + 0)).bundle)
+          (W := fun _ ↦ FoldedWitness R ℓ a dₘ (d + 2) r)
+          (p := fun _ ↦ roundProtocolSpec M Ch (d + 2))
+          K (fun j x ↦ sumcheckRound m sl slₐ j x)
+          (fun x ↦ (foldOutput m x).bind fun y ↦ (toSwitch y).bind fun z ↦
+            codeSwitch (castEncoding h_dim (Function.uncurry (Enc_C_flat' Enc_C₂))) zeood ze
+              (fun x ↦ (fun i ↦ x.1 (Fin.cast h_dim.symm i), x.2)) z))) (μ, st) y wit :=
+    rfl
+  simp only [scriptExecution]
+  rw [h_stage, scriptRun_bind, scriptRun_maskRound]
+  simp only [scriptRun_repeatUp, scriptRun_done_bind, scriptRun_foldOutput, scriptRun_toSwitch,
+    scriptRun_codeSwitch, bind_assoc, pure_bind, map_bind, map_pure]
+  simp only [Execution.fresh, stagePreVec, stagePre, sumcheckExecution, switchPre, bind_assoc,
+    pure_bind]
+  refine EvalDistEq.bind_right _ fun ε ↦ ?_
+  have h_r := roundsRun_sumcheckRound (ι := ι) («Σ» := Fin w → M) m sl slₐ
+    ((∑ b : BHypercube K, U (witnessMask wit) m (b : Fin K → R)) + μ <• (ε : R)) st ε y
+    (initWitness wit) K
+  refine (h_r.bind_left _).trans ?_
+  rw [bind_map_left]
+  refine EvalDistEq.bind_right _ fun γ ↦ ?_
+  rw [SampleableType.uniformSample_prod_eq_bind (Fin rood → R),
+    SampleableType.uniformSample_prod_eq_bind (Fin t → ι) Dze]
+  simp only [bind_assoc, pure_bind]
+  refine EvalDistEq.bind_right _ fun ood ↦ ?_
+  refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun ρood ↦ ?_)
+  refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun Q ↦ ?_)
+  refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun ρ ↦ ?_)
+  refine EvalDistEq.bind_right _ fun rnd ↦ ?_
+  refine Eq.subst (motive := fun z ↦ _ =ᵈ z) ?_ EvalDistEq.rfl
+  congr 1
+  rw [evalClaim_stage]
+  simp only [stageObservation, Generic.Transcript.split_append, repeatSplit_repeatJoin,
+    roundTranscripts]
+  have h_view : maskView m ((maskSeed R K dₘ (d + 2) r) wit.2).1 ε γ
+      (sumcheckClaim m sl slₐ (μ, st) wit.1 ε γ) =
+      (∑ b : BHypercube K, U (witnessMask wit) m (b : Fin K → R), ε, γ,
+        honestRounds m sl slₐ st ε K (Fin.elim0 : Fin 0 → Ch) (initWitness wit) γ) := by
+    unfold maskView
+    rw [maskRounds_add_sumcheckClaim m sl slₐ (μ, st) wit.1 _ (witnessSeed wit) ε γ, ← sum_U]
+    rfl
+  rw [h_view]
+  simp only [sumcheckStmt, sumcheckWit, sumcheckAns_eq_fold]
+  rfl
+
+omit [SampleableType Ch] [SampleableType ι] [SampleableType Dood] [SampleableType Dze] in
+/-- The output word of a stage is the new word of its transcript, which is what `stageObservation`
+puts under the output positions. -/
+theorem evalClaim_stage_snd (m : Fin dₘ → M) (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St))
+    (Enc_C₂ : MessageWithRandomness R ℓ' a' (p dₘ (d + 2)) r' → ι' → «Σ₂»)
+    (h_dim : ℓ + a + p dₘ (d + 2) + r + rood = 2 ^ K' * ℓ' + 2 ^ K' * a')
+    (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + a + p dₘ (d + 2) + r + rood)) M)
+    (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
+    (x : M × St) (y : InterleavedWord ι (Fin w → M) (K + 0))
+    (tr : OracleTranscript (stageProtocolSpec M «Σ₂» ι ι' Ch Dood Dze K K' (d + 2) t tood)) :
+    ((stage (Ch := Ch) m sl slₐ Enc_C₂ h_dim zeood ze x).evalClaim y tr).2 =
+      fun q ↦ (stageObservation (ι := ι) (ι' := ι') (Ch := Ch) (Dood := Dood) (Dze := Dze)
+        (K := K) (K' := K') (d := d) (t := t) (tood := tood) (w := w) (M := M) (St := St)
+        («Σ₂» := «Σ₂») x y tr).2.2 q := by
+  have h_stage : stage (Ch := Ch) m sl slₐ Enc_C₂ h_dim zeood ze x =
+      (maskRound m x).bind
+        (repeatUp (m := .oracle) (T := fun j ↦ RoundStatement M St Ch j)
+          (B := fun _ ↦ (interleavedSlot ι (Fin w → M) (K + 0)).bundle)
+          (W := fun _ ↦ FoldedWitness R ℓ a dₘ (d + 2) r)
+          (p := fun _ ↦ roundProtocolSpec M Ch (d + 2))
+          K (fun j x ↦ sumcheckRound m sl slₐ j x)
+          (fun x ↦ (foldOutput m x).bind fun y ↦ (toSwitch y).bind fun z ↦
+            codeSwitch (castEncoding h_dim (Function.uncurry (Enc_C_flat' Enc_C₂))) zeood ze
+              (fun x ↦ (fun i ↦ x.1 (Fin.cast h_dim.symm i), x.2)) z)) :=
+    rfl
+  have h_tr := Generic.Transcript.append_split (maskProtocolSpec M Ch)
+    (fun _ ↦ Choreo.repeatProtocolSpec (fun _ ↦ roundProtocolSpec M Ch (d + 2)) K
+      (codeSwitchProtocolSpec M (BHypercube K' → «Σ₂») ι ι' Dood Dze t tood)) tr
+  have h_rs := repeatJoin_repeatSplit (m := .oracle) (p := fun _ ↦ roundProtocolSpec M Ch (d + 2))
+    K (Generic.Transcript.split (maskProtocolSpec M Ch)
+      (fun _ ↦ Choreo.repeatProtocolSpec (fun _ ↦ roundProtocolSpec M Ch (d + 2)) K
+        (codeSwitchProtocolSpec M (BHypercube K' → «Σ₂») ι ι' Dood Dze t tood)) tr).2
+  conv_lhs => rw [← h_tr, ← h_rs, h_stage]
+  refine (congrArg Prod.snd (evalClaim_bind _ _ _ _ _)).trans ?_
+  refine (congrArg Prod.snd (evalClaim_repeatUp (m := .oracle)
+    (T := fun j ↦ RoundStatement M St Ch j)
+    (B := fun _ ↦ (interleavedSlot ι (Fin w → M) (K + 0)).bundle)
+    (W := fun _ ↦ FoldedWitness R ℓ a dₘ (d + 2) r)
+    (p := fun _ ↦ roundProtocolSpec M Ch (d + 2)) K _ _ _ _ _ _)).trans ?_
+  refine (congrArg Prod.snd (evalClaim_bind (m := .oracle) (p₁ := OracleProtocolSpec.done)
+    _ _ _ PUnit.unit _)).trans ?_
+  refine (congrArg Prod.snd (evalClaim_bind (m := .oracle) (p₁ := OracleProtocolSpec.done)
+    _ _ _ PUnit.unit _)).trans ?_
+  rfl
+
+omit [DecidableEq M] in
+/-- **Completeness of a stage**, on the witness of the script: on a true claim, the honest run of a
+stage outputs a true claim. -/
+theorem stagePreVec_valid
+    (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c) (h_d : 1 ≤ d)
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ (d + 2)) r →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
+    (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M)
+    (h_dim : ℓ + a + p dₘ (d + 2) + r + rood = 2 ^ K' * ℓ' + 2 ^ K' * a')
+    (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + a + p dₘ (d + 2) + r + rood)) M)
+    (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
+    (h_central_ze : ∀ ρ i (x : R), Commute (ze ρ i 0) x)
+    (x : M × St) (f : Fin (2 ^ K * ℓ + 2 ^ K * a) → R)
+    (rnd : Fin ((K + 1) * p dₘ (d + 2) + 2 ^ K * r) → R)
+    (h_x : ⟪slsla sl slₐ x.2 0, f⟫ = x.1) :
+    ∀ out ∈ support (stagePreVec (Ch := Ch) m sl slₐ h_dim zeood ze x
+        (Function.uncurry (Enc_C_flat' (k := K) Enc_C) (f, rnd)) (f, rnd)),
+      ⟪castForm h_dim.symm (switchForm (sumcheckForm m sl slₐ) (plusEnc Enc_C) zeood ze)
+        out.2.2.1.2 0, out.2.2.2⟫ = out.2.2.1.1 :=
+  stagePre_valid h_central h_d Enc_C sl slₐ m h_dim zeood ze h_central_ze x f
+    (maskSeed R K dₘ (d + 2) r rnd) h_x
+
+section ZeroKnowledge
+
+variable {t' : ℕ} [SampleableType ι'] [SampleableType (Rows R K r)] [SampleableType (Rows R K' r')]
+
+/-- **Zero knowledge of the stage script.** On a true claim and a fresh input word, the observed
+honest run of the script `stage` is honest-verifier zero-knowledge with error
+`2^K ζ + (ζ_C' + ζ_ze)`, with a simulator that makes `t` uniform queries to the input word. -/
+theorem stage_isFreshHVZK (m : Fin dₘ → M)
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ (d + 2)) r →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
+    {simC : (Fin t → ι) → ProbComp (Fin t → Fin w → M)} {ζ : ℝ}
+    (h_m : ∀ θ : M, ∃ c : Fin dₘ → R, ∑ u, m u <• c u = θ)
+    (h_Ch : ∀ (c : Ch) (y : R), Commute (c : R) y) (h_d : 1 ≤ d)
+    (h_zk : IsZKEncoding
+      (fun x : (Fin (ℓ + a + p dₘ (d + 2)) → R) × (Fin r → R) ↦ Enc_C (plusMessage x)) t simC ζ)
+    (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St))
+    (Enc_C₂ : MessageWithRandomness R ℓ' a' (p dₘ (d + 2)) r' → ι' → «Σ₂»)
+    (h_dim : ℓ + a + p dₘ (d + 2) + r + rood = 2 ^ K' * ℓ' + 2 ^ K' * a')
+    (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + a + p dₘ (d + 2) + r + rood)) M)
+    (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
+    {simze : ProbComp (Dood × (Fin tood → M))}
+    {simC' : (Fin t' → ι') → ProbComp (Fin t' → BHypercube K' → «Σ₂»)} {ζze ζC' : ℝ}
+    (h_ze : IsPrivateZeroEvader (R := R) (n := ℓ + a + p dₘ (d + 2) + r) zeood simze ζze)
+    (h_C' : IsZKEncoding (maskedEnc (k := K') Enc_C₂) t' simC' ζC') :
+    IsFreshHVZK (scriptExecution (stage (Ch := Ch) m sl slₐ Enc_C₂ h_dim zeood ze)
+        stageObservation (fun _ u ↦ u))
+      (Function.uncurry (Enc_C_flat' (k := K) Enc_C))
+      (fun x f ↦ ⟪slsla sl slₐ x.2 0, f⟫ = x.1) t t' (2 ^ K * ζ + (ζC' + ζze)) := by
+  intro S O D
+  have h_central : ∀ (c : Ch) (y : R), (c : R) * y = y * c := fun c y ↦ (h_Ch c y).eq
+  refine ⟨_, stageSimulator (Ch := Ch) (d := d) m
+    (fun (x : M × St) ε γ ↦ baseRounds K (x.1 <• (ε : R)) fun j ↦ (γ j : R))
+    (sumcheckStmt m) sumcheckAns ze simze simC' D, Fin.elim0, fun x f h_x ↦ ?_⟩
+  have h_old := stageExecution_hvzk m Enc_C h_m h_Ch h_zk (sumcheckClaim m sl slₐ)
+    (fun (x : M × St) ε γ ↦ baseRounds K (x.1 <• (ε : R)) fun j ↦ (γ j : R))
+    (sumcheckStmt m) (fun _ ↦ sumcheckWit) sumcheckAns (maskedEnc (k := K') Enc_C₂)
+    (fun (G : Fin (ℓ + a + p dₘ (d + 2) + r + rood) → R)
+      (j : Fin (2 ^ K' * ℓ' + 2 ^ K' * a')) ↦ G (Fin.cast h_dim.symm j)) zeood ze h_ze h_C' D x f
+    fun ε γ ↦ ⟨x.1 <• (ε : R), sumcheckClaim_consistent h_central h_d sl slₐ m x f h_x ε γ,
+      consistent_baseRounds _ _ _⟩
+  rw [stageExecution_eq_fresh_stagePre] at h_old
+  have h_vec := HVZKOn.fresh_equiv (maskSeed R K dₘ (d + 2) r) (maskSeed R K' dₘ (d + 2) r') h_old
+  exact HVZKOn.of_run_evalDistEq
+    (E := Execution.fresh (stagePreVec (Ch := Ch) (ι := ι) m sl slₐ h_dim zeood ze)
+      (Function.uncurry (Enc_C_flat' (k := K') Enc_C₂))) rfl
+    (fun y w ↦ stage_run_evalDistEq_fresh m sl slₐ Enc_C₂ h_dim zeood ze x y w) h_vec
+
+end ZeroKnowledge
 
 end Stage
 

@@ -1618,6 +1618,8 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Protocol
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptBase
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptCodeSwitch
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptExecution
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptLoop
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptProtocol
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptRun
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptStage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptSumcheck

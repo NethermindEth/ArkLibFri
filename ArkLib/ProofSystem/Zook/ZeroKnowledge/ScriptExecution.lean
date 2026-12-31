@@ -34,6 +34,8 @@ here relates an observation to the query log of the script's verifier.
   observed executions.
 * `HVZKOn.of_run_evalDistEq`: honest-verifier zero knowledge depends on an execution only
   through the distribution of its runs.
+* `HVZKOn.fresh_equiv`: for a reduction with fresh output, it does not depend on how the
+  randomness of the two encodings is represented.
 * `IsFreshHVZK.comp`: composition, when the first execution has fresh output and keeps inputs
   valid.
 
@@ -121,6 +123,39 @@ theorem HVZKOn.of_run_evalDistEq [SampleableType ι₁] [SampleableType ι₂]
   exact (h_run yw.1 yw.2).bind_left _
 
 end Congr
+
+section Bijection
+
+variable {X ι A Msg Rn Rn' V : Type} {b : ℕ} {X' Msg' Rn₂ Rn₂' ι' A' S O T : Type} {n t : ℕ}
+  [SampleableType ι] [SampleableType ι'] [SampleableType Rn] [SampleableType Rn']
+  [SampleableType Rn₂] [SampleableType Rn₂']
+
+/-- Honest-verifier zero knowledge of a reduction with fresh output, on fresh inputs, does not
+depend on how the randomness of the two encodings is represented. -/
+theorem HVZKOn.fresh_equiv
+    {pre : X → (ι → A) → Msg × Rn → ProbComp (V × (Fin b → ι) × X' × Msg')}
+    {enc : Msg × Rn → ι → A} {enc₂ : Msg' × Rn₂ → ι' → A'}
+    {D : UniformQuery X' ι' A' t S O}
+    {Sim : UniformQuery X ι A n T (V × ((Fin t → ι') × (Fin t → A')) × O)}
+    {sel : Fin b → Fin n} {x : X} {f : Msg} {ζ : ℝ} (e : Rn' ≃ Rn) (e₂ : Rn₂' ≃ Rn₂)
+    (h : HVZKOn (Execution.fresh pre enc₂) D Sim sel x (freshInput enc f) ζ) :
+    HVZKOn (Execution.fresh (fun x y w ↦ pre x y (w.1, e w.2)) fun mr ↦ enc₂ (mr.1, e₂ mr.2)) D
+      Sim sel x (freshInput (fun mr ↦ enc (mr.1, e mr.2)) f) ζ := by
+  unfold HVZKOn at h ⊢
+  have h_e := SampleableType.map_uniformSample_evalDistEq_of_bijective e.bijective
+  have h_e₂ := SampleableType.map_uniformSample_evalDistEq_of_bijective e₂.bijective
+  refine le_of_eq_of_le (discreteTVDist.congr_evalDistEq ?_ ?_) h
+  · simp only [freshInput, Execution.extView, Execution.fresh, bind_assoc, pure_bind]
+    refine EvalDistEq.trans ?_ (h_e.bind_left _)
+    rw [bind_map_left]
+    refine EvalDistEq.bind_right _ fun r ↦ EvalDistEq.bind_right _ fun a ↦ ?_
+    refine EvalDistEq.trans ?_ (h_e₂.bind_left _)
+    rw [bind_map_left]
+  · simp only [freshInput, bind_assoc, pure_bind]
+    refine EvalDistEq.trans ?_ (h_e.bind_left _)
+    rw [bind_map_left]
+
+end Bijection
 
 section FreshHVZK
 
