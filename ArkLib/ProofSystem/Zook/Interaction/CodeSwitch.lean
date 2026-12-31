@@ -38,11 +38,6 @@ open scoped Interactive.Choreo.ProtocolNotation RightActions
 variable {R M «Σ'» ι ι' St Dood Dze W' : Type} [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
   {ℓ r rood r' w t tood : ℕ}
 
-/-- A word over the alphabet `A`, queried by position. -/
-@[reducible]
-def wordSlot (ι A : Type) : OracleSlot :=
-  ⟨ι → A, OracleInterface.instFunction⟩
-
 /-- The message `(f, r, r_ood)` of the new code. -/
 def switchMessage (x : (Fin ℓ → R) × (Fin r → R)) (ood : Fin rood → R) : Fin (ℓ + r + rood) → R :=
   Fin.append (Fin.append x.1 x.2) ood
@@ -66,8 +61,8 @@ def codeSwitch
     (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
     (next : (Fin (ℓ + r + rood) → R) × (Fin r' → R) → W') :
     OracleScript
-      (M × St) (wordSlot ι (Fin w → M)).bundle
-      (M × SwitchState St Dood ι Dze t tood w) (wordSlot ι' «Σ'»).bundle
+      (M × St) (OracleSlot.word ι (Fin w → M)).bundle
+      (M × SwitchState St Dood ι Dze t tood w) (OracleSlot.word ι' «Σ'»).bundle
       (codeSwitchProtocolSpec M «Σ'» ι ι' Dood Dze t tood)
       ((Fin ℓ → R) × (Fin r → R)) W' :=
   protocol

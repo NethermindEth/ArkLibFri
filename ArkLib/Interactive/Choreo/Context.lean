@@ -119,6 +119,11 @@ abbrev Resp (o : OracleSlot) (q : o.Query) : Type := o.I.spec q
 @[reducible]
 def bundle (o : OracleSlot) : OracleBundle := OracleBundle.of o.X o.I
 
+/-- A word over the alphabet `A`, queried by position. -/
+@[reducible]
+def word (ι A : Type) : OracleSlot :=
+  ⟨ι → A, OracleInterface.instFunction⟩
+
 end OracleSlot
 
 /-- A structured oracle scope that grows on the right at each `sendOracle`. Because

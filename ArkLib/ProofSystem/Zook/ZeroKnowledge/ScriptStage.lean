@@ -48,6 +48,8 @@ input, so the sumcheck need not have fresh output.
 
 namespace Zook
 
+open Interactive.UniformQueryZK
+
 open Interactive Interactive.Choreo Interaction OracleComp
 open scoped RightActions
 

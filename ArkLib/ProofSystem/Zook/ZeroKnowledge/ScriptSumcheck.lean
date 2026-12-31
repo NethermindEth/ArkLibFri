@@ -7,7 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Zook.Interaction.Stage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Honest
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptExecution
+public import ArkLib.Interactive.Security.UniformQueryZK.Script
 
 /-! # ZOOK: the honest run of the sumcheck scripts
 
@@ -39,6 +39,8 @@ at the end. `honestRounds`, `foldAll` and `finalClaim` recurse on the first roun
 @[expose] public section
 
 namespace Zook
+
+open Interactive.UniformQueryZK
 
 open Interactive Interactive.Choreo Interaction OracleComp
 open scoped RightActions

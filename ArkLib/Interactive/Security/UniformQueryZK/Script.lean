@@ -5,11 +5,10 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitch
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptRun
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View
+public import ArkLib.Interactive.Choreo.Run
+public import ArkLib.Interactive.Security.UniformQueryZK.Defs
 
-/-! # ZOOK: the observed execution of a script
+/-! # The observed execution of a script
 
 An `Execution` is the honest run of an oracle reduction with what is observed of it. This file
 derives it from a `Choreo` script: the run is the script's own honest run, and an `Observation`
@@ -17,7 +16,8 @@ says what the verifier sees of a transcript.
 
 An observation is a parameter, not a consequence of the script. It must contain everything that
 the verifier reads: a zero-knowledge statement for a smaller observation is weaker.
-`ZeroKnowledge/ScriptView.lean` relates an observation to the view of the script's verifier.
+`Security/UniformQueryZK/VerifierView.lean` relates an observation to the view of the script's
+verifier.
 
 ## Main definitions
 
@@ -43,7 +43,7 @@ the verifier reads: a zero-knowledge statement for a smaller observation is weak
 
 @[expose] public section
 
-namespace Zook
+namespace Interactive.UniformQueryZK
 
 open Interactive Interactive.Choreo Interaction OracleComp
 
@@ -58,7 +58,7 @@ abbrev Observation (X ι A : Type) (p : OracleProtocolSpec) (V : Type) (b : ℕ)
 
 /-- The honest execution of a script on an input word, as it is observed. -/
 def scriptExecution [HasUniformChallenges p]
-    (s : X → Choreo .oracle (.base (wordSlot ι A).bundle) Out P Q X₂ p)
+    (s : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle) Out P Q X₂ p)
     (obs : Observation X ι A p V b ι₂ U₁) (ans : X₂ → U₁ → A₂) :
     Execution X ι A P V b X₂ Q ι₂ U₁ A₂ where
   run x y w := (fun r ↦ ⟨(obs x y r.1).1, (obs x y r.1).2.1, ((s x).evalClaim y r.1).1, r.2,
@@ -68,7 +68,8 @@ def scriptExecution [HasUniformChallenges p]
 /-- The observation of a composition: the view and the queries of the first script, the queries of
 the second with the data under them, and the view of the second. -/
 def Observation.comp
-    (s₁ : X → Choreo .oracle (.base (wordSlot ι A).bundle) (wordSlot ι₂ A₂).bundle P Q X₂ p₁)
+    (s₁ : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle)
+      (OracleSlot.word ι₂ A₂).bundle P Q X₂ p₁)
     (obs₁ : Observation X ι A p₁ V b ι₂ U₁) (obs₂ : Observation X₂ ι₂ A₂ p₂ V₂ b₂ ι₃ U₂) :
     Observation X ι A (PFunctor.FreeM.append p₁ fun _ ↦ p₂) (CompView V ι₂ U₁ V₂ b₂) b ι₃ U₂ :=
   fun x y tr ↦
@@ -81,8 +82,9 @@ def Observation.comp
 /-- **The observed execution of a composition** is the composition of the observed executions,
 when the output word of the first script is read off the data under it. -/
 theorem scriptExecution_bind [HasUniformChallenges p₁] [HasUniformChallenges p₂]
-    (s₁ : X → Choreo .oracle (.base (wordSlot ι A).bundle) (wordSlot ι₂ A₂).bundle P Q X₂ p₁)
-    (s₂ : X₂ → Choreo .oracle (.base (wordSlot ι₂ A₂).bundle) Out Q R X₃ p₂)
+    (s₁ : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle)
+      (OracleSlot.word ι₂ A₂).bundle P Q X₂ p₁)
+    (s₂ : X₂ → Choreo .oracle (.base (OracleSlot.word ι₂ A₂).bundle) Out Q R X₃ p₂)
     (obs₁ : Observation X ι A p₁ V b ι₂ U₁) (ans₁ : X₂ → U₁ → A₂)
     (obs₂ : Observation X₂ ι₂ A₂ p₂ V₂ b₂ ι₃ U₂) (ans₂ : X₃ → U₂ → A₃)
     (h : ∀ x y tr, ((s₁ x).evalClaim y tr).2 =
@@ -161,4 +163,4 @@ theorem HVZKOn.comp_of_hasFreshOutput
 
 end FreshComp
 
-end Zook
+end Interactive.UniformQueryZK

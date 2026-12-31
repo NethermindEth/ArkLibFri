@@ -42,6 +42,8 @@ The masking degree is `dₛ = d + 2`.
 
 namespace Zook
 
+open Interactive.UniformQueryZK
+
 open OracleComp
 open scoped RightActions
 

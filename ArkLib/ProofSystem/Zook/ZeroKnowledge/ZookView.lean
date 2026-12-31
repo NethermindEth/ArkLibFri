@@ -51,6 +51,8 @@ The positions of the words have decidable equality, which the fake words need.
 
 namespace Zook
 
+open Interactive.UniformQueryZK
+
 open Interactive Interactive.Choreo Interaction OracleComp OracleSpec
 open scoped RightActions
 
@@ -65,7 +67,7 @@ the route to the input word makes for the spot-check positions, then those that 
 oracle messages makes for the mask word at the same positions. -/
 theorem traceOn_baseCase (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St)) (x : M × St)
     (tr : OracleTranscript (baseProtocolSpec R M «Σ» ι Ch ℓ r t))
-    (route : OracleMap FullB (wordSlot ι «Σ»).bundle)
+    (route : OracleMap FullB (OracleSlot.word ι «Σ»).bundle)
     (msgs : OracleMap FullB (oracleMessageBundle (baseProtocolSpec R M «Σ» ι Ch ℓ r t)
       (toView _ tr).path)) (D : FullB.Data) :
     VerifierComp.traceOn (c := .base FullB) (OracleMap.id FullB) D

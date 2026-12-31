@@ -7,7 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Zook.Interaction.Protocol
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptBase
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptLoop
+public import ArkLib.Interactive.Security.UniformQueryZK.Loop
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptStage
 
 /-! # ZOOK: zero knowledge of the script
@@ -55,6 +55,9 @@ of `Enc N` under uniform randomness, as [CFW26] does.
 @[expose] public section
 
 namespace Zook
+
+open Interactive.UniformQueryZK
+
 open Interactive Interactive.Choreo Interaction OracleComp
 open scoped RightActions
 

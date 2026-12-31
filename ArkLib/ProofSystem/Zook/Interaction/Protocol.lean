@@ -48,7 +48,7 @@ of the rows. -/
 def toBase :
     OracleScript
       (M × St) (interleavedSlot ι «Σ» (K + 0)).bundle
-      (M × St) (wordSlot ι (BHypercube K → «Σ»)).bundle
+      (M × St) (OracleSlot.word ι (BHypercube K → «Σ»)).bundle
       OracleProtocolSpec.done
       (MaskedWitness R K ℓ a dₘ dₛ r) (FlatWitness R K ℓ a (p dₘ dₛ) r) :=
   protocol

@@ -7,7 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitchSoundness
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.CodeSwitch
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptExecution
+public import ArkLib.Interactive.Security.UniformQueryZK.Script
 
 /-! # ZOOK: zero knowledge of the code-switch script
 
@@ -36,6 +36,8 @@ new word depends on it, so the code switch has fresh output (`codeSwitch_hasFres
 @[expose] public section
 
 namespace Zook
+
+open Interactive.UniformQueryZK
 
 open Interactive Interactive.Choreo Interaction OracleComp
 open scoped RightActions

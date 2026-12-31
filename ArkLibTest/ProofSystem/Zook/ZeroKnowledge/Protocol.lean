@@ -57,7 +57,7 @@ given.
 
 namespace Zook.ZeroKnowledgeTest
 
-open OracleComp Interactive Zook.ProtocolTest
+open OracleComp Interactive Interactive.UniformQueryZK Zook.ProtocolTest
 
 /-- The observed honest run of the script of ZOOK with one stage on the fixture. -/
 def execution :=

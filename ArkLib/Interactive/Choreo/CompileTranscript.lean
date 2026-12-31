@@ -5,15 +5,16 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.OracleLift
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.VerifierCompose
+public import ArkLib.Interactive.Oracle.Lift
+public import ArkLib.Interactive.Security.OracleZeroKnowledge
+public import ArkLib.Interactive.Choreo.CompileTrace
 
 /-! # The verifier of a composed script on a joined transcript
 
-`VerifierCompose.lean` computes the queries and the leaf route of the verifier of `s₁.bindPath s₂`
-on a view `v` of the appended protocol, in terms of the two parts of `v`. In a run, `v` is the
-view of a joined transcript `append tr₁ tr₂`, and its parts are the views of `tr₁` and of `tr₂`
-only by a proof. This file restates the laws at the views of `tr₁` and `tr₂`
+`Choreo/CompileTrace.lean` computes the queries and the leaf route of the verifier of
+`s₁.bindPath s₂` on a view `v` of the appended protocol, in terms of the two parts of `v`. In a
+run, `v` is the view of a joined transcript `append tr₁ tr₂`, and its parts are the views of `tr₁`
+and of `tr₂` only by a proof. This file restates the laws at the views of `tr₁` and `tr₂`
 (`Choreo.Public.compile_bind_transcript`, `Choreo.mem_traceOn_bind`). The maps to the oracle
 messages of the two parts are given by an existence statement, with the two facts that a proof
 needs of them: they are lifts, and they read the oracle messages of the parts.
@@ -21,8 +22,6 @@ needs of them: they are lifts, and they read the oracle messages of the parts.
 The file also shows that the view of the verifier of a script, with the log of its queries, does
 not change when the oracles change at positions that the verifier does not read
 (`oracleView_eq_of_cover`).
-
-This file is not specific to ZOOK. It is here until the interaction layer has a place for it.
 
 ## Main definitions
 

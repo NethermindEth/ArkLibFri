@@ -5,8 +5,8 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptView
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.VerifierTranscript
+public import ArkLib.Interactive.Security.UniformQueryZK.VerifierView
+public import ArkLib.Interactive.Choreo.CompileTranscript
 
 /-! # What the verifier of a script reads
 
@@ -50,7 +50,7 @@ appears in the verifier of a composition.
 
 @[expose] public section
 
-namespace Zook
+namespace Interactive.UniformQueryZK
 
 open Interactive Interactive.Choreo Interaction OracleComp OracleSpec
 
@@ -62,10 +62,10 @@ variable {X ι A ι₂ A₂ : Type} {p p₁ p₂ : OracleProtocolSpec} {Out : Or
 /-- The verifier of `s` reads only its input word, and only at the positions `Z` of the
 transcript: each of its queries is one that the route to the input word makes for a position in
 `Z tr`. The statement is for every bundle `FullB` of oracles in which the script may run. -/
-def ReadsAt (s : X → Choreo .oracle (.base (wordSlot ι A).bundle) Out P Q X₂ p)
+def ReadsAt (s : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle) Out P Q X₂ p)
     (Z : OracleTranscript p → List ι) : Prop :=
   ∀ (FullB : OracleBundle) (x : X) (tr : OracleTranscript p)
-    (route : OracleMap FullB (wordSlot ι A).bundle)
+    (route : OracleMap FullB (OracleSlot.word ι A).bundle)
     (msgs : OracleMap FullB (oracleMessageBundle p (toView p tr).path)) (D : FullB.Data),
     ∀ e ∈ VerifierComp.traceOn (c := .base FullB) (OracleMap.id FullB) D
       ((s x).toPublic.compile (toView p tr) route msgs),
@@ -74,10 +74,11 @@ def ReadsAt (s : X → Choreo .oracle (.base (wordSlot ι A).bundle) Out P Q X�
 /-- The verifier of `s` makes no query, and a query to the output word of `s` makes the queries of
 the same query to its input word. The scripts that only change the claim are relays, and so are
 those whose output word is computed from the input word position by position. -/
-def Relay (s : X → Choreo .oracle (.base (wordSlot ι A).bundle) (wordSlot ι A₂).bundle P Q X₂ p) :
+def Relay (s : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle)
+    (OracleSlot.word ι A₂).bundle P Q X₂ p) :
     Prop :=
   ∀ (FullB : OracleBundle) (x : X) (tr : OracleTranscript p)
-    (route : OracleMap FullB (wordSlot ι A).bundle)
+    (route : OracleMap FullB (OracleSlot.word ι A).bundle)
     (msgs : OracleMap FullB (oracleMessageBundle p (toView p tr).path)) (D : FullB.Data),
     VerifierComp.traceOn (c := .base FullB) (OracleMap.id FullB) D
         ((s x).toPublic.compile (toView p tr) route msgs) = [] ∧
@@ -88,10 +89,10 @@ def Relay (s : X → Choreo .oracle (.base (wordSlot ι A).bundle) (wordSlot ι 
 /-- The output word of `s` is the function `out` of the transcript, and it is reached through
 the oracle messages alone: the route to it is a lift when the map to the oracle messages is, and
 on data that holds the oracle messages of a transcript `tr'` it gives `out tr'`. -/
-def OutMsg (s : X → Choreo .oracle (.base (wordSlot ι A).bundle) Out P Q X₂ p)
+def OutMsg (s : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle) Out P Q X₂ p)
     (out : OracleTranscript p → Out.Data) : Prop :=
   ∀ (FullB : OracleBundle) (x : X) (tr : OracleTranscript p)
-    (route : OracleMap FullB (wordSlot ι A).bundle)
+    (route : OracleMap FullB (OracleSlot.word ι A).bundle)
     (msgs : OracleMap FullB (oracleMessageBundle p (toView p tr).path)) (D : FullB.Data),
     (msgs.IsLift → ((s x).toPublic.leafRoute (toView p tr) route msgs D).IsLift) ∧
       ∀ (D'' : FullB.Data) (tr' : OracleTranscript p), Public.MsgsAt tr tr' msgs D'' →
@@ -102,10 +103,10 @@ input word and the oracle messages of a transcript `tr`, and let `D'` hold anoth
 the oracle messages of a transcript `tr'` with the same view. If the two input words and the two
 transcripts are related by `RA`, then `D'` answers every query of the verifier on `D` as `D`
 does. -/
-def Covered (s : X → Choreo .oracle (.base (wordSlot ι A).bundle) Out P Q X₂ p)
+def Covered (s : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle) Out P Q X₂ p)
     (RA : (ι → A) → (ι → A) → OracleTranscript p → OracleTranscript p → Prop) : Prop :=
   ∀ (FullB : OracleBundle) (x : X) (tr tr' : OracleTranscript p)
-    (route : OracleMap FullB (wordSlot ι A).bundle)
+    (route : OracleMap FullB (OracleSlot.word ι A).bundle)
     (msgs : OracleMap FullB (oracleMessageBundle p (toView p tr).path)) (D D' : FullB.Data),
     route.IsLift → msgs.IsLift → Public.MsgsAt tr tr msgs D → Public.MsgsAt tr tr' msgs D' →
     RA (route.f D) (route.f D') tr tr' →
@@ -114,8 +115,9 @@ def Covered (s : X → Choreo .oracle (.base (wordSlot ι A).bundle) Out P Q X�
 
 /-- A relay in front of a script reads what the script reads. -/
 theorem ReadsAt.bind
-    {s₁ : X → Choreo .oracle (.base (wordSlot ι A).bundle) (wordSlot ι A₂).bundle P Q X₂ p₁}
-    {s₂ : X₂ → Choreo .oracle (.base (wordSlot ι A₂).bundle) Out Q R X₃ p₂}
+    {s₁ : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle)
+      (OracleSlot.word ι A₂).bundle P Q X₂ p₁}
+    {s₂ : X₂ → Choreo .oracle (.base (OracleSlot.word ι A₂).bundle) Out Q R X₃ p₂}
     {Z₂ : OracleTranscript p₂ → List ι} (h₁ : Relay s₁) (h₂ : ReadsAt s₂ Z₂) :
     ReadsAt (fun x ↦ (s₁ x).bind s₂)
       (fun tr ↦ Z₂ (Generic.Transcript.split p₁ (fun _ ↦ p₂) tr).2) := by
@@ -132,8 +134,9 @@ theorem ReadsAt.bind
 
 /-- The output word of a composition is that of its second script. -/
 theorem OutMsg.bind
-    {s₁ : X → Choreo .oracle (.base (wordSlot ι A).bundle) (wordSlot ι₂ A₂).bundle P Q X₂ p₁}
-    {s₂ : X₂ → Choreo .oracle (.base (wordSlot ι₂ A₂).bundle) Out Q R X₃ p₂}
+    {s₁ : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle)
+      (OracleSlot.word ι₂ A₂).bundle P Q X₂ p₁}
+    {s₂ : X₂ → Choreo .oracle (.base (OracleSlot.word ι₂ A₂).bundle) Out Q R X₃ p₂}
     {out₂ : OracleTranscript p₂ → Out.Data} (h₂ : OutMsg s₂ out₂) :
     OutMsg (fun x ↦ (s₁ x).bind s₂)
       (fun tr ↦ out₂ (Generic.Transcript.split p₁ (fun _ ↦ p₂) tr).2) := by
@@ -155,8 +158,9 @@ theorem OutMsg.bind
 `Z₁` and have the output word `out₁`. The reads of the composition are covered when the input
 words agree on `Z₁` and the agreement of the second script holds of the two output words. -/
 theorem Covered.bind
-    {s₁ : X → Choreo .oracle (.base (wordSlot ι A).bundle) (wordSlot ι₂ A₂).bundle P Q X₂ p₁}
-    {s₂ : X₂ → Choreo .oracle (.base (wordSlot ι₂ A₂).bundle) Out Q R X₃ p₂}
+    {s₁ : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle)
+      (OracleSlot.word ι₂ A₂).bundle P Q X₂ p₁}
+    {s₂ : X₂ → Choreo .oracle (.base (OracleSlot.word ι₂ A₂).bundle) Out Q R X₃ p₂}
     {Z₁ : OracleTranscript p₁ → List ι} {out₁ : OracleTranscript p₁ → ι₂ → A₂}
     {RA₂ : (ι₂ → A₂) → (ι₂ → A₂) → OracleTranscript p₂ → OracleTranscript p₂ → Prop}
     (h_r : ReadsAt s₁ Z₁) (h_o : OutMsg s₁ out₁) (h_c : Covered s₂ RA₂) :
@@ -184,10 +188,11 @@ theorem Covered.bind
     exact h_RA.2
 
 /-- The verifier of `s` makes no query, and the output word of `s` is its input word. -/
-def Passes (s : X → Choreo .oracle (.base (wordSlot ι A).bundle) (wordSlot ι A).bundle P Q X₂ p) :
+def Passes (s : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle)
+    (OracleSlot.word ι A).bundle P Q X₂ p) :
     Prop :=
   ∀ (FullB : OracleBundle) (x : X) (tr : OracleTranscript p)
-    (route : OracleMap FullB (wordSlot ι A).bundle)
+    (route : OracleMap FullB (OracleSlot.word ι A).bundle)
     (msgs : OracleMap FullB (oracleMessageBundle p (toView p tr).path)) (D : FullB.Data),
     VerifierComp.traceOn (c := .base FullB) (OracleMap.id FullB) D
         ((s x).toPublic.compile (toView p tr) route msgs) = [] ∧
@@ -195,8 +200,9 @@ def Passes (s : X → Choreo .oracle (.base (wordSlot ι A).bundle) (wordSlot ι
 
 /-- Coverage of a script that follows one whose output word is its input word. -/
 theorem Covered.bind_passes
-    {s₁ : X → Choreo .oracle (.base (wordSlot ι A).bundle) (wordSlot ι A).bundle P Q X₂ p₁}
-    {s₂ : X₂ → Choreo .oracle (.base (wordSlot ι A).bundle) Out Q R X₃ p₂}
+    {s₁ : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle)
+      (OracleSlot.word ι A).bundle P Q X₂ p₁}
+    {s₂ : X₂ → Choreo .oracle (.base (OracleSlot.word ι A).bundle) Out Q R X₃ p₂}
     {RA₂ : (ι → A) → (ι → A) → OracleTranscript p₂ → OracleTranscript p₂ → Prop}
     (h_p : Passes s₁) (h_c : Covered s₂ RA₂) :
     Covered (fun x ↦ (s₁ x).bind s₂) (fun y y' tr tr' ↦
@@ -223,11 +229,11 @@ variable {T W : ℕ → Type} {q : ℕ → OracleProtocolSpec} {R' StmtOut : Typ
 
 /-- A loop of relays in front of a tail reads what the tail reads. -/
 theorem ReadsAt.repeatUp : ∀ (n : ℕ) {pt : OracleProtocolSpec}
-    (body : (i : Fin n) → T i → Choreo .oracle (.base (wordSlot ι A).bundle)
-      (wordSlot ι A).bundle (W i) (W (i + 1)) (T (i + 1)) (q i))
-    (tail : T n → Choreo .oracle (.base (wordSlot ι A).bundle) Out (W n) R' StmtOut pt)
+    (body : (i : Fin n) → T i → Choreo .oracle (.base (OracleSlot.word ι A).bundle)
+      (OracleSlot.word ι A).bundle (W i) (W (i + 1)) (T (i + 1)) (q i))
+    (tail : T n → Choreo .oracle (.base (OracleSlot.word ι A).bundle) Out (W n) R' StmtOut pt)
     (Z : OracleTranscript pt → List ι), (∀ i, Relay (body i)) → ReadsAt tail Z →
-    ReadsAt (Choreo.repeatUp (m := .oracle) (T := T) (B := fun _ ↦ (wordSlot ι A).bundle)
+    ReadsAt (Choreo.repeatUp (m := .oracle) (T := T) (B := fun _ ↦ (OracleSlot.word ι A).bundle)
       (W := W) (p := q) n body tail)
       (fun tr ↦ Z (repeatSplit (m := .oracle) (p := q) n tr).2)
   | 0, _, _, _, _, _, h_t => h_t
@@ -237,11 +243,11 @@ theorem ReadsAt.repeatUp : ∀ (n : ℕ) {pt : OracleProtocolSpec}
 
 /-- The output oracles of a loop are those of its tail. -/
 theorem OutMsg.repeatUp : ∀ (n : ℕ) {pt : OracleProtocolSpec}
-    (body : (i : Fin n) → T i → Choreo .oracle (.base (wordSlot ι A).bundle)
-      (wordSlot ι A).bundle (W i) (W (i + 1)) (T (i + 1)) (q i))
-    (tail : T n → Choreo .oracle (.base (wordSlot ι A).bundle) Out (W n) R' StmtOut pt)
+    (body : (i : Fin n) → T i → Choreo .oracle (.base (OracleSlot.word ι A).bundle)
+      (OracleSlot.word ι A).bundle (W i) (W (i + 1)) (T (i + 1)) (q i))
+    (tail : T n → Choreo .oracle (.base (OracleSlot.word ι A).bundle) Out (W n) R' StmtOut pt)
     (out : OracleTranscript pt → Out.Data), OutMsg tail out →
-    OutMsg (Choreo.repeatUp (m := .oracle) (T := T) (B := fun _ ↦ (wordSlot ι A).bundle)
+    OutMsg (Choreo.repeatUp (m := .oracle) (T := T) (B := fun _ ↦ (OracleSlot.word ι A).bundle)
       (W := W) (p := q) n body tail)
       (fun tr ↦ out (repeatSplit (m := .oracle) (p := q) n tr).2)
   | 0, _, _, _, _, h_t => h_t
@@ -277,14 +283,15 @@ the reads of the loop. -/
 theorem Covered.repeatUp (Z : ∀ i, OracleTranscript (q i) → List (ιL i))
     (out : ∀ i, OracleTranscript (q i) → ιL (i + 1) → AL (i + 1)) :
     ∀ (n : ℕ) {pt : OracleProtocolSpec}
-    (body : (i : Fin n) → T i → Choreo .oracle (.base (wordSlot (ιL i) (AL i)).bundle)
-      (wordSlot (ιL (i + 1)) (AL (i + 1))).bundle (W i) (W (i + 1)) (T (i + 1)) (q i))
-    (tail : T n → Choreo .oracle (.base (wordSlot (ιL n) (AL n)).bundle) Out (W n) R' StmtOut pt)
+    (body : (i : Fin n) → T i → Choreo .oracle (.base (OracleSlot.word (ιL i) (AL i)).bundle)
+      (OracleSlot.word (ιL (i + 1)) (AL (i + 1))).bundle (W i) (W (i + 1)) (T (i + 1)) (q i))
+    (tail : T n → Choreo .oracle (.base (OracleSlot.word (ιL n) (AL n)).bundle)
+      Out (W n) R' StmtOut pt)
     (RA : (ιL n → AL n) → (ιL n → AL n) → OracleTranscript pt → OracleTranscript pt → Prop),
     (∀ i : Fin n, ReadsAt (body i) (Z i)) → (∀ i : Fin n, OutMsg (body i) (out i)) →
     Covered tail RA →
     Covered (Choreo.repeatUp (m := .oracle) (T := T)
-      (B := fun i ↦ (wordSlot (ιL i) (AL i)).bundle) (W := W) (p := q) n body tail)
+      (B := fun i ↦ (OracleSlot.word (ιL i) (AL i)).bundle) (W := W) (p := q) n body tail)
       (loopAgree Z out n RA)
   | 0, _, _, _, _, _, _, h_t => h_t
   | n + 1, _, body, tail, _, h_r, h_o, h_t =>
@@ -304,7 +311,7 @@ the view of the real transcript, that are related to the real ones by `RA`. Then
 is faithful: the view of the verifier in the real run is its view on the fake word and the fake
 transcript. -/
 theorem Observation.isFaithful_of_covered
-    {s : X → Choreo .oracle (.base (wordSlot ι A).bundle) Out P Q X₂ p}
+    {s : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle) Out P Q X₂ p}
     {RA : (ι → A) → (ι → A) → OracleTranscript p → OracleTranscript p → Prop}
     (h_c : Covered s RA) (obs : Observation X ι A p V b ι₂ U)
     (fakeIn : X → V → (Fin b → ι) → (Fin b → A) → ι → A)
@@ -326,4 +333,4 @@ end Faithful
 
 end ReadSpecs
 
-end Zook
+end Interactive.UniformQueryZK

@@ -6,7 +6,8 @@ Authors: Julian Sutherland
 module
 
 public import ArkLib.Interactive.Composition
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.VerifierView
+public import ArkLib.Interactive.Oracle.LiftContext
+public import ArkLib.Interactive.Oracle.LoggedRun
 
 /-! # Oracle maps that answer a query by one query
 
@@ -18,8 +19,6 @@ that property (`OracleMap.IsLift`) and shows that these maps have it.
 For a lift, the answer to a query determines the answer to the query that the lift makes. So if
 two oracle data give the same answer through a lift, the queries that the lift logs on the one are
 answered in the same way by the other (`OracleMap.IsLift.coveredAt`).
-
-This file is not specific to ZOOK. It is here until the interaction layer has a place for it.
 
 ## Main definitions
 

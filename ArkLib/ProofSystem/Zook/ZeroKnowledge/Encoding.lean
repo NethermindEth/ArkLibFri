@@ -6,7 +6,7 @@ Authors: Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Zook.Defs
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View
+public import ArkLib.Interactive.Security.UniformQueryZK.Defs
 
 /-! # ZOOK: zero-knowledge encodings and private zero-evaders
 
@@ -29,6 +29,8 @@ efficient.
 @[expose] public section
 
 namespace Zook
+
+open Interactive.UniformQueryZK
 
 open OracleComp
 open scoped RightActions

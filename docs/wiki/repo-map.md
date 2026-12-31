@@ -88,7 +88,17 @@ home_page/            site assets and assembled website root
   events at the challenges (`CompleteOutside`), composes it, and bounds the completeness error by
   the bad events' probabilities. Those bounds (`BadEventTree.Bounded`) are taken under the chosen
   sampler, and a client proves them on every prefix with no earlier bad event, including prefixes
-  of probability zero. `Legacy/` embeds legacy protocol
+  of probability zero. `Choreo/DrawnRun.lean` and `Choreo/Run.lean` compute the honest run of a
+  script, for compositions and loops. `Choreo/VerifierTrace.lean` lists the queries of a verifier
+  program (`VerifierComp.traceOn`), and `Choreo/CompileTrace.lean` and
+  `Choreo/CompileTranscript.lean` compute the queries of the compiled verifier of a composed
+  script. `Oracle/LoggedRun.lean`, `Oracle/MapLaws.lean` and `Oracle/Lift.lean` hold the logged
+  runs and the oracle-map lemmas that these use. `Security/OracleZeroKnowledge.lean` defines the
+  view of the honest verifier of an oracle script with the log of its queries
+  (`Choreo.honestView`). `Security/UniformQueryZK/` has honest-verifier zero knowledge with
+  uniform-query simulators and its composition (`Defs.lean`), the observed execution of a script
+  and of a loop (`Script.lean`, `Loop.lean`), and the link from an observation to the view of the
+  compiled verifier (`VerifierView.lean`, `Reads.lean`, `Fake.lean`). `Legacy/` embeds legacy protocol
   specifications
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots

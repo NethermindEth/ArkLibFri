@@ -5,8 +5,8 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptLoop
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptReads
+public import ArkLib.Interactive.Security.UniformQueryZK.Loop
+public import ArkLib.Interactive.Security.UniformQueryZK.Reads
 
 /-! # Fake runs from observations
 
@@ -37,7 +37,7 @@ positions at which that word is read are recorded in the observation of what fol
 
 @[expose] public section
 
-namespace Zook
+namespace Interactive.UniformQueryZK
 
 open Interactive Interactive.Choreo Interaction OracleComp OracleSpec
 
@@ -89,7 +89,8 @@ def FakeAgrees (obs : Observation X ι A p V b ι₃ U₂)
 positions `Z₁`, and its output word is `g'`. The last two clauses say that `out₁` is the output
 word of the script and that the observation records it. -/
 def RoundAgrees
-    (s₁ : X → Choreo .oracle (.base (wordSlot ι A).bundle) (wordSlot ι₂ A₂).bundle P Q X₂ p₁)
+    (s₁ : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle)
+      (OracleSlot.word ι₂ A₂).bundle P Q X₂ p₁)
     (obs₁ : Observation X ι A p₁ V b ι₂ A₂)
     (fkR : V → (Fin b → ι) → (Fin b → A) → (ι₂ → A₂) → (ι → A) × OracleTranscript p₁)
     (Z₁ : OracleTranscript p₁ → List ι) (out₁ : OracleTranscript p₁ → ι₂ → A₂) : Prop :=
@@ -117,7 +118,8 @@ def compFake
 /-- The fake run of a round followed by a tail agrees with the real run as `Covered.bind`
 needs. -/
 theorem FakeAgrees.bind
-    {s₁ : X → Choreo .oracle (.base (wordSlot ι A).bundle) (wordSlot ι₂ A₂).bundle P Q X₂ p₁}
+    {s₁ : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle)
+      (OracleSlot.word ι₂ A₂).bundle P Q X₂ p₁}
     {obs₁ : Observation X ι A p₁ V b ι₂ A₂} {obs₂ : Observation X₂ ι₂ A₂ p₂ V₂ b₂ ι₃ U₂}
     {fkR : V → (Fin b → ι) → (Fin b → A) → (ι₂ → A₂) → (ι → A) × OracleTranscript p₁}
     {fkT : V₂ → (Fin b₂ → ι₂) → (Fin b₂ → A₂) → (ι₂ → A₂) × OracleTranscript p₂}
@@ -172,8 +174,8 @@ theorem FakeAgrees.repeatUp
       (ιL i → AL i) × OracleTranscript (q i))
     (Z : ∀ i, OracleTranscript (q i) → List (ιL i))
     (out : ∀ i, OracleTranscript (q i) → ιL (i + 1) → AL (i + 1))
-    (body : ∀ i, T i → Choreo .oracle (.base (wordSlot (ιL i) (AL i)).bundle)
-      (wordSlot (ιL (i + 1)) (AL (i + 1))).bundle (Msg i × Rn i) (Msg (i + 1) × Rn (i + 1))
+    (body : ∀ i, T i → Choreo .oracle (.base (OracleSlot.word (ιL i) (AL i)).bundle)
+      (OracleSlot.word (ιL (i + 1)) (AL (i + 1))).bundle (Msg i × Rn i) (Msg (i + 1) × Rn (i + 1))
       (T (i + 1)) (q i)) :
     ∀ (n : ℕ) {pt : OracleProtocolSpec} {Vt : Type} {bt : ℕ}
     (obsT : Observation (T n) (ιL n) (AL n) pt Vt bt ι₃ U₂)
@@ -192,4 +194,4 @@ end FakeLoop
 
 end Fake
 
-end Zook
+end Interactive.UniformQueryZK

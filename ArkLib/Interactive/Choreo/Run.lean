@@ -7,7 +7,7 @@ module
 
 public import ArkLib.Interactive.Choreo.CompletenessError
 public import ArkLib.Interactive.Choreo.Repeat
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.DrawnRun
+public import ArkLib.Interactive.Choreo.DrawnRun
 
 /-! # The honest run of a script
 
@@ -15,9 +15,6 @@ The joint run of a script returns the transcript, the prover's output and the ve
 The prover's output claim is the claim that `Choreo.eval` reads from the transcript, so the run is
 determined by the transcript and the prover's final state. This file names that part of the run
 and computes it for a composition.
-
-The file is generic: it does not mention ZOOK. It is here until its place in
-`ArkLib/Interactive/Choreo` is settled.
 
 ## Main definitions
 

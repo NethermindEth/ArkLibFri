@@ -8,7 +8,7 @@ module
 public import VCVio.OracleComp.EvalDist.DiscreteTVDistBind
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
-/-! # ZOOK: honest-verifier zero knowledge for oracle reductions
+/-! # Honest-verifier zero knowledge for oracle reductions with uniform queries
 
 Section 4 of [CFW26]: the extended view of an honest execution (Definition 4.1), uniform-query
 distinguishers and simulators (Definitions 4.9 and 4.10), and the composition theorem
@@ -19,7 +19,7 @@ what the verifier sees, the verifier's queries to the input oracle, the output s
 witness, and the data `under` from which each symbol of the output oracle is computed. A query to
 the output oracle at `q` reads `under q`, so the extended view records `under` at the queried
 positions. The execution of a `Choreo` script is `scriptExecution`, in
-`ZeroKnowledge/ScriptExecution.lean`.
+`Security/UniformQueryZK/Script.lean`.
 
 In a composition, the queries of the second verifier to the intermediate oracle are part of the
 view (`CompView`), with the data under them. When the intermediate oracle is computed from the
@@ -51,7 +51,7 @@ up to a bound.
 
 @[expose] public section
 
-namespace Zook
+namespace Interactive.UniformQueryZK
 
 open OracleComp
 
@@ -410,4 +410,4 @@ theorem Execution.HasFreshOutput.comp
 
 end FreshOutput
 
-end Zook
+end Interactive.UniformQueryZK

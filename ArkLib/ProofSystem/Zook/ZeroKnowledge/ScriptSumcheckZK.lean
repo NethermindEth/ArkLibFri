@@ -43,6 +43,8 @@ zero-knowledge sumcheck followed by `toSwitch`, which reads its output as a clai
 
 namespace Zook
 
+open Interactive.UniformQueryZK
+
 open Interactive Interactive.Choreo Interaction OracleComp
 open scoped Interactive.Choreo.ProtocolNotation RightActions
 
@@ -73,7 +75,7 @@ theorem scriptRun_toSwitch (x : OutputStatement M St R Ch K dₘ)
 def sumcheckSwitch (m : Fin dₘ → M) (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) :
     OracleScript
       (M × St) (interleavedSlot ι (Fin w → M) (K + 0)).bundle
-      (M × SumcheckState M St R Ch K dₘ) (wordSlot ι (Fin w → M)).bundle
+      (M × SumcheckState M St R Ch K dₘ) (OracleSlot.word ι (Fin w → M)).bundle
       (sumcheckProtocolSpec M Ch K dₛ)
       (MaskedWitness R K ℓ a dₘ dₛ r) ((Fin (ℓ + a + p dₘ dₛ) → R) × (Fin r → R)) :=
   protocol

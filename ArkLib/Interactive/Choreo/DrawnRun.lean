@@ -15,9 +15,6 @@ public import ArkLib.Interactive.Choreo.Draw
 by a family of samplers, which gives a probabilistic computation, and computes that computation
 by recursion on the script.
 
-The file is generic: it does not mention ZOOK. It is here until its place in
-`ArkLib/Interactive/Choreo` is settled.
-
 ## Main definitions
 
 * `Choreo.drawImpl`: the handler that answers coin queries by coins and challenge queries by a

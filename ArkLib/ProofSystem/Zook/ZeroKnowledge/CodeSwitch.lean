@@ -31,6 +31,8 @@ the script `codeSwitch` is `codeSwitch_hvzk` in `ZeroKnowledge/ScriptCodeSwitch.
 
 namespace Zook
 
+open Interactive.UniformQueryZK
+
 open OracleComp
 open scoped RightActions
 

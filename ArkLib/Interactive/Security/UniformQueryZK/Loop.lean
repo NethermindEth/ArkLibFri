@@ -5,9 +5,9 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptExecution
+public import ArkLib.Interactive.Security.UniformQueryZK.Script
 
-/-! # ZOOK: zero knowledge of a loop of scripts
+/-! # Zero knowledge of a loop of scripts
 
 The composition argument of Theorem 10.2 of [CFW26], for the loop combinator `Choreo.repeatUp`.
 Level `i` has statements `X i`, words over `A i` at positions `ι i`, messages `Msg i`, randomness
@@ -44,7 +44,7 @@ the tail by `HVZKOn.comp_of_hasFreshOutput`.
 
 @[expose] public section
 
-namespace Zook
+namespace Interactive.UniformQueryZK
 open Interactive Interactive.Choreo Interaction OracleComp
 
 section Loop
@@ -68,8 +68,8 @@ def loopQueries : ℕ → ℕ → ℕ
 
 /-- The observation of a loop, from those of its rounds and of its tail. -/
 def loopObservation
-    (body : ∀ i, X i → Choreo .oracle (.base (wordSlot (ι i) (A i)).bundle)
-      (wordSlot (ι (i + 1)) (A (i + 1))).bundle (Msg i × Rn i) (Msg (i + 1) × Rn (i + 1))
+    (body : ∀ i, X i → Choreo .oracle (.base (OracleSlot.word (ι i) (A i)).bundle)
+      (OracleSlot.word (ι (i + 1)) (A (i + 1))).bundle (Msg i × Rn i) (Msg (i + 1) × Rn (i + 1))
       (X (i + 1)) (p i))
     (obs : ∀ i, Observation (X i) (ι i) (A i) (p i) (V i) (b i) (ι (i + 1)) (A (i + 1))) :
     (n : ℕ) → {q : OracleProtocolSpec} → {Vt : Type} → {bt : ℕ} →
@@ -135,8 +135,8 @@ makes `nq i` queries. Suppose that each of these rounds has fresh output, maps v
 valid outputs, and that its observation records its output word. Then the observed run of the loop
 is honest-verifier zero-knowledge on valid fresh inputs, with the sum of the errors. -/
 theorem repeatUp_hvzk
-    (body : ∀ i, X i → Choreo .oracle (.base (wordSlot (ι i) (A i)).bundle)
-      (wordSlot (ι (i + 1)) (A (i + 1))).bundle (Msg i × Rn i) (Msg (i + 1) × Rn (i + 1))
+    (body : ∀ i, X i → Choreo .oracle (.base (OracleSlot.word (ι i) (A i)).bundle)
+      (OracleSlot.word (ι (i + 1)) (A (i + 1))).bundle (Msg i × Rn i) (Msg (i + 1) × Rn (i + 1))
       (X (i + 1)) (p i))
     (obs : ∀ i, Observation (X i) (ι i) (A i) (p i) (V i) (b i) (ι (i + 1)) (A (i + 1)))
     (enc : ∀ i, Msg i × Rn i → ι i → A i) (valid : ∀ i, X i → Msg i → Prop)
@@ -146,7 +146,8 @@ theorem repeatUp_hvzk
     (selS : ∀ i, Fin (b i) → Fin (nq i))
     (ζ : ℕ → ℝ) (ansT : X' → U → A') (D : UniformQuery X' ι' A' t S O) :
     ∀ (n : ℕ) {q : OracleProtocolSpec} [HasUniformChallenges q] {Tt Vt : Type} {bt : ℕ}
-      (tail : X n → Choreo .oracle (.base (wordSlot (ι n) (A n)).bundle) Out (Msg n × Rn n) W' X' q)
+      (tail : X n → Choreo .oracle (.base (OracleSlot.word (ι n) (A n)).bundle)
+        Out (Msg n × Rn n) W' X' q)
       (obsT : Observation (X n) (ι n) (A n) q Vt bt ι' U) (ζt : ℝ)
       (simT : UniformQuery (X n) (ι n) (A n) (nq n) Tt (Vt × ((Fin t → ι') × (Fin t → U)) × O))
       (selT : Fin bt → Fin (nq n)),
@@ -165,7 +166,8 @@ theorem repeatUp_hvzk
         HVZKOn (scriptExecution tail obsT ansT) D simT selT x (freshInput (enc n) f) ζt) →
       ∀ x f, valid 0 x f →
         HVZKOn (scriptExecution (repeatUp (m := .oracle) (T := X)
-            (B := fun i ↦ (wordSlot (ι i) (A i)).bundle) (W := fun i ↦ Msg i × Rn i) (p := p) n
+            (B := fun i ↦ (OracleSlot.word (ι i) (A i)).bundle)
+              (W := fun i ↦ Msg i × Rn i) (p := p) n
             (fun i ↦ body i) tail)
           (loopObservation body obs n obsT) ansT) D (loopSimulator simS selS n selT simT)
           (loopSel selS n selT) x (freshInput (enc 0) f) (loopError ζ n ζt)
@@ -187,4 +189,4 @@ theorem repeatUp_hvzk
 
 end Loop
 
-end Zook
+end Interactive.UniformQueryZK

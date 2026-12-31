@@ -59,7 +59,7 @@ def baseCase
     (Enc_C : Encoding R ℓ r ι «Σ»)
     (sl : ⟨M{ℓ}|(St)) :
     OracleScript
-      (M × St) (wordSlot ι «Σ»).bundle
+      (M × St) (OracleSlot.word ι «Σ»).bundle
       Unit OracleBundle.empty
       (baseProtocolSpec R M «Σ» ι Ch ℓ r t)
       ((Fin ℓ → R) × (Fin r → R))

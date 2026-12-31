@@ -6,7 +6,7 @@ Authors: Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Zook.Base
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View
+public import ArkLib.Interactive.Security.UniformQueryZK.Defs
 
 /-! # ZOOK: the simulator of the base case
 
@@ -28,6 +28,8 @@ uniform-query simulator that makes `t` queries to the input oracle. Zero knowled
 @[expose] public section
 
 namespace Zook
+
+open Interactive.UniformQueryZK
 
 open OracleComp
 open scoped RightActions

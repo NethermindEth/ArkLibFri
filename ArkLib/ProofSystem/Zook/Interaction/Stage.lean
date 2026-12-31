@@ -261,7 +261,7 @@ theorem inputLanguage_leftForm_rightForm
 
 /-- The virtual oracle that reads a word with one row as a plain word. -/
 def unitRowsMap {A : Type} :
-    OracleMap (interleavedSlot ι A 0).bundle (wordSlot ι A).bundle where
+    OracleMap (interleavedSlot ι A 0).bundle (OracleSlot.word ι A).bundle where
   f y := fun z ↦ y z Fin.elim0
   impl.toFun z := do
     let column ← liftM ((interleavedSlot ι A 0).bundle.spec.query z)
@@ -291,7 +291,7 @@ def plusWitness : FoldedWitness R ℓ a dₘ dₛ r → (Fin (ℓ + a + p dₘ d
 def toSwitch :
     OracleScript
       (OutputStatement M St R Ch K dₘ) (interleavedSlot ι (Fin w → M) 0).bundle
-      (M × SumcheckState M St R Ch K dₘ) (wordSlot ι (Fin w → M)).bundle
+      (M × SumcheckState M St R Ch K dₘ) (OracleSlot.word ι (Fin w → M)).bundle
       OracleProtocolSpec.done
       (FoldedWitness R ℓ a dₘ dₛ r) ((Fin (ℓ + a + p dₘ dₛ) → R) × (Fin r → R)) :=
   protocol

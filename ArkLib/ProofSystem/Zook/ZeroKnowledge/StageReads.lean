@@ -5,7 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptFake
+public import ArkLib.Interactive.Security.UniformQueryZK.Fake
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptStage
 
 /-! # ZOOK: what the verifier of a stage reads
@@ -14,9 +14,9 @@ The verifier that the framework compiles from the script `stage` makes `t` queri
 code switch to the folded word, each of which is one query to the input word of the stage at the
 same position. The output word of a stage is its oracle message, the new word.
 
-This file proves these two facts in the form of `ZeroKnowledge/ScriptReads.lean`
+This file proves these two facts in the form of `Interactive/Security/UniformQueryZK/Reads.lean`
 (`readsAt_stage`, `outMsg_stage`), from the parts of the script, and gives the fake run of a stage
-that `ZeroKnowledge/ScriptFake.lean` needs.
+that `Interactive/Security/UniformQueryZK/Fake.lean` needs.
 
 ## Main definitions
 
@@ -42,6 +42,8 @@ that `ZeroKnowledge/ScriptFake.lean` needs.
 
 namespace Zook
 
+open Interactive.UniformQueryZK
+
 open Interactive Interactive.Choreo Interaction OracleComp OracleSpec
 open scoped RightActions
 
@@ -57,7 +59,7 @@ theorem traceOn_codeSwitch (Enc_C' : Encoding R (ℓ + r + rood) r' ι' «Σ'»)
     (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
     (next : (Fin (ℓ + r + rood) → R) × (Fin r' → R) → W') (x : M × St)
     (tr : OracleTranscript (codeSwitchProtocolSpec M «Σ'» ι ι' Dood Dze t tood))
-    (route : OracleMap FullB (wordSlot ι (Fin w → M)).bundle)
+    (route : OracleMap FullB (OracleSlot.word ι (Fin w → M)).bundle)
     (msgs : OracleMap FullB (oracleMessageBundle
       (codeSwitchProtocolSpec M «Σ'» ι ι' Dood Dze t tood) (toView _ tr).path))
     (D : FullB.Data) :
@@ -84,7 +86,7 @@ theorem leafRoute_codeSwitch (Enc_C' : Encoding R (ℓ + r + rood) r' ι' «Σ'�
     (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
     (next : (Fin (ℓ + r + rood) → R) × (Fin r' → R) → W') (x : M × St)
     (tr : OracleTranscript (codeSwitchProtocolSpec M «Σ'» ι ι' Dood Dze t tood))
-    (route : OracleMap FullB (wordSlot ι (Fin w → M)).bundle)
+    (route : OracleMap FullB (OracleSlot.word ι (Fin w → M)).bundle)
     (msgs : OracleMap FullB (oracleMessageBundle
       (codeSwitchProtocolSpec M «Σ'» ι ι' Dood Dze t tood) (toView _ tr).path))
     (D : FullB.Data) :

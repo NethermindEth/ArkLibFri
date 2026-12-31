@@ -5,42 +5,28 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.Interactive.Security.Extractor
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptRun
+public import ArkLib.Interactive.Choreo.Context
+public import ArkLib.Interactive.Oracle.LoggedRun
 
-/-! # The view of the honest verifier of a script
+/-! # The queries of a verifier program
 
-The view of the verifier of an oracle script in an honest run: the transcript with a marker in
-place of each oracle message, and the log of the verifier's queries to the input oracles and to
-the oracle messages. This is what a zero-knowledge simulator must produce.
-
-The view is defined from `OracleVerifier.runWithLog`, which runs the verifier that the framework
-compiles from the script. It is a function of the transcript of the honest run
-(`honestView_eq_scriptRun`): the log is `verifierLog`, and `verifierLog_eq_traceOn` computes it
-from the compiled verifier program by `VerifierComp.traceOn`.
-
-This file is not specific to ZOOK. It is here until the interaction layer has a place for it.
+`VerifierComp.traceOn route D prog` is the list of the queries that the verifier program `prog`
+makes on the oracle data `D` when it runs through `route`, with their answers, in order. It is
+the log of `prog.run route` (`VerifierComp.loggedRun_run`). A verifier program makes no query after
+a failed check.
 
 ## Main definitions
 
-* `loggedRun`: the result and the query log of a computation whose queries are answered
-  deterministically.
 * `Choreo.VerifierComp.traceOn`: the queries of a verifier program along a route, with their
   answers, in order.
-* `OracleView`: a view of the verifier with a log of its queries.
-* `Choreo.honestView`: the view of the honest verifier of a script in a run with its honest
-  prover.
-* `Choreo.verifierLog`: the log of the queries of the script's verifier on a transcript.
 
 ## Main statements
 
 * `Choreo.VerifierComp.loggedRun_run`: the log of a verifier program is `traceOn`.
 * `Choreo.VerifierComp.traceOn_bind`, `traceOn_mapBundle`, `traceOn_ofFn_query`: the trace of a
   bind, of a program moved along an oracle map, and of a family of queries.
-* `loggedRun_eq_of_cover`, `Choreo.VerifierComp.traceOn_eq_of_cover`: a logged run and the trace
-  of a verifier program depend on the oracle data only at the queries that are made.
-* `Choreo.honestView_eq_scriptRun`: the honest view is computed from the honest run.
-* `Choreo.verifierLog_eq_traceOn`: the log of the verifier is the trace of its compiled program.
+* `Choreo.VerifierComp.traceOn_eq_of_cover`: the trace of a verifier program depends on the oracle
+  data only at the queries that are made.
 -/
 
 @[expose] public section
@@ -48,75 +34,6 @@ This file is not specific to ZOOK. It is here until the interaction layer has a 
 namespace Interactive
 
 open Interaction OracleComp OracleSpec
-
-section Log
-
-variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {α β : Type}
-
-/-- The result and the query log of a computation whose queries `impl` answers. -/
-def loggedRun (impl : QueryImpl spec Id) (oa : OracleComp spec α) : α × QueryLog spec :=
-  (simulateQ impl.withLogging oa).run
-
-@[simp] theorem loggedRun_pure (impl : QueryImpl spec Id) (a : α) :
-    loggedRun impl (pure a : OracleComp spec α) = (a, []) := by
-  simp [loggedRun]
-  rfl
-
-theorem loggedRun_bind (impl : QueryImpl spec Id) (oa : OracleComp spec α)
-    (f : α → OracleComp spec β) :
-    loggedRun impl (oa >>= f) =
-      ((loggedRun impl (f (loggedRun impl oa).1)).1,
-        (loggedRun impl oa).2 ++ (loggedRun impl (f (loggedRun impl oa).1)).2) := by
-  simp [loggedRun, simulateQ_bind, WriterT.run_bind]
-  rfl
-
-theorem loggedRun_query (impl : QueryImpl spec Id) (t : spec.Domain) :
-    loggedRun impl (liftM (spec.query t)) = (impl t, [⟨t, impl t⟩]) := by
-  simp [loggedRun]
-  rfl
-
-theorem loggedRun_map (impl : QueryImpl spec Id) (oa : OracleComp spec α) (f : α → β) :
-    loggedRun impl (f <$> oa) = (f (loggedRun impl oa).1, (loggedRun impl oa).2) := by
-  rw [← bind_pure_comp, loggedRun_bind]
-  simp
-
-theorem loggedRun_fst (impl : QueryImpl spec Id) (oa : OracleComp spec α) :
-    (loggedRun impl oa).1 = simulateQ impl oa := by
-  have := QueryImpl.fst_map_run_withLogging impl oa
-  exact this
-
-
-/-- Rerouting: the log of a computation whose queries are implemented by computations over
-another interface is the concatenation of the logs of those implementations. -/
-theorem loggedRun_simulateQ {ι' : Type} {spec' : OracleSpec.{0, 0} ι'}
-    (impl' : QueryImpl spec' Id) (tr : QueryImpl spec (OracleComp spec'))
-    (impl : QueryImpl spec Id) (h : ∀ t, simulateQ impl' (tr t) = impl t)
-    (oa : OracleComp spec α) :
-    loggedRun impl' (simulateQ tr oa) =
-      ((loggedRun impl oa).1,
-        (loggedRun impl oa).2.flatMap fun e => (loggedRun impl' (tr e.1)).2) := by
-  induction oa using OracleComp.inductionOn with
-  | pure a => simp
-  | query_bind t k ih =>
-      rw [simulateQ_bind, loggedRun_bind, loggedRun_bind, loggedRun_query, simulateQ_spec_query,
-        ih]
-      have h_t : (loggedRun impl' (tr t)).1 = impl t := by rw [loggedRun_fst, h]
-      simp [h_t]
-
-/-- Locality of a logged run: a second way to answer queries that agrees with the first on every
-query in the log gives the same result and the same log. -/
-theorem loggedRun_eq_of_cover (impl impl' : QueryImpl spec Id) (oa : OracleComp spec α)
-    (h : ∀ e ∈ (loggedRun impl oa).2, impl' e.1 = e.2) :
-    loggedRun impl' oa = loggedRun impl oa := by
-  induction oa using OracleComp.inductionOn with
-  | pure a => simp
-  | query_bind t k ih =>
-      rw [loggedRun_bind, loggedRun_query] at h
-      have h_t : impl' t = impl t := h ⟨t, impl t⟩ (by simp)
-      rw [loggedRun_bind, loggedRun_bind, loggedRun_query, loggedRun_query, h_t,
-        ih (impl t) fun e h_e ↦ h e (by simp [h_e])]
-
-end Log
 
 namespace Choreo
 namespace VerifierComp
@@ -196,79 +113,6 @@ theorem traceOn_bind (route : OracleMap FullB c.bundle) (D : FullB.Data)
         simp
 
 end VerifierComp
-end Choreo
-
-open Choreo
-
-variable {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
-
-/-- The honest verifier's view of an oracle protocol. -/
-abbrev OracleView (In : OracleBundle) (p : OracleProtocolSpec) : Type :=
-  (v : ViewTranscript p) × QueryLog (pathBundle In p v.path).spec
-
-namespace Choreo
-
-/-- The view of the honest verifier in a run of the script with its honest prover. -/
-def honestView [HasUniformChallenges p]
-    (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
-    (stmt : StmtIn) (d : In.Data) (w : P) : ProbComp (OracleView In p) :=
-  simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (uniformDraw p))
-    ((fun r ↦ (⟨toView p r.1.1, r.2⟩ : OracleView In p)) <$>
-      (oracleVerifier s).runWithLog stmt d ((oracleReduction s).prover stmt d w))
-
-
-/-- The log of the queries of the script's verifier on a transcript. -/
-def verifierLog (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
-    (stmt : StmtIn) (d : In.Data) (tr : OracleTranscript p) :
-    QueryLog (pathBundle In p (toView p tr).path).spec :=
-  ((simulateQ ((pathBundle In p (toView p tr).path).answer (d, viewMessages p tr)).withLogging
-    ((oracleVerifier s).verify stmt (toView p tr)).run).run).2
-
-/-- The honest view is computed from the joint run. -/
-theorem honestView_eq [HasUniformChallenges p]
-    (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
-    (stmt : StmtIn) (d : In.Data) (w : P) :
-    honestView s stmt d w =
-      (fun o ↦ (⟨toView p o.1, verifierLog s stmt d o.1⟩ : OracleView In p)) <$>
-        simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (uniformDraw p))
-          (jointRun s stmt d w) := by
-  unfold honestView jointRun
-  rw [OracleVerifier.runWithLog_eq, ← run_toProverStrategy_eq_jointRunAux (s stmt) w d true]
-  simp only [map_bind, simulateQ_bind, simulateQ_map]
-  rfl
-
-
-variable {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
-
-/-- The honest view is computed from the honest run of the script. -/
-theorem honestView_eq_scriptRun [HasUniformChallenges p]
-    (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
-    (stmt : StmtIn) (d : In.Data) (w : P) :
-    honestView s stmt d w =
-      (fun r ↦ (⟨toView p r.1, verifierLog s stmt d r.1⟩ : OracleView In p)) <$>
-        scriptRun s stmt d w := by
-  rw [honestView_eq]
-  have h := map_drawnRunAux_core (s stmt) (uniformDraw p) w d true
-  have h₂ := congrArg (Functor.map (fun r : OracleTranscript p × _ ↦
-    (⟨toView p r.1, verifierLog s stmt d r.1⟩ : OracleView In p))) h
-  simp only [Functor.map_map] at h₂
-  exact h₂
-
-/-- The log of the verifier is the trace of its compiled program. -/
-theorem verifierLog_eq_traceOn
-    (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
-    (stmt : StmtIn) (d : In.Data) (tr : OracleTranscript p) :
-    verifierLog s stmt d tr =
-      VerifierComp.traceOn (FullB := pathBundle In p (toView p tr).path)
-        (c := .base (pathBundle In p (toView p tr).path)) (OracleMap.id _)
-        (d, viewMessages p tr)
-        ((s stmt).toPublic.compile (toView p tr) (OracleMap.fst In _) (OracleMap.snd In _)) := by
-  unfold verifierLog
-  exact congrArg Prod.snd (VerifierComp.loggedRun_run
-    (FullB := pathBundle In p (toView p tr).path)
-    (c := .base (pathBundle In p (toView p tr).path)) (OracleMap.id _)
-    (d, viewMessages p tr) _)
-
 
 namespace VerifierComp
 

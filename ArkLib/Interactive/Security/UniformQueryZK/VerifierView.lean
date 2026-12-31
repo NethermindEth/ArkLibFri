@@ -5,12 +5,12 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptExecution
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.VerifierView
+public import ArkLib.Interactive.Security.UniformQueryZK.Script
+public import ArkLib.Interactive.Security.OracleZeroKnowledge
 
-/-! # ZOOK: from the observed run to the view of the verifier
+/-! # From the observed run to the view of the verifier
 
-The zero-knowledge theorems of `ZeroKnowledge/` are stated for the observed run of a script: its
+The zero-knowledge theorems of this folder are stated for the observed run of a script: its
 honest run with an `Observation`, a function that says what the verifier sees of a transcript.
 This file relates an observation to the view of the script's verifier, `Choreo.honestView`, which
 holds the log of the verifier's queries.
@@ -42,7 +42,7 @@ followed by the decoder.
 
 @[expose] public section
 
-namespace Zook
+namespace Interactive.UniformQueryZK
 
 open Interactive Interactive.Choreo Interaction OracleComp
 
@@ -55,14 +55,14 @@ variable {X ι A P V : Type} {b : ℕ} {X₂ Q ι₂ U A₂ S O T : Type} {n t :
 from what is observed of a run: the observed view, the positions of the queries to the input word
 and their answers. -/
 abbrev Decoder (X ι A : Type) (p : OracleProtocolSpec) (V : Type) (b : ℕ) : Type :=
-  X → V → (Fin b → ι) → (Fin b → A) → OracleView (wordSlot ι A).bundle p
+  X → V → (Fin b → ι) → (Fin b → A) → OracleView (OracleSlot.word ι A).bundle p
 
 /-- An observation is faithful if the view of the script's verifier on a transcript, with the log
 of its queries, is computed from the observation by `G`. -/
 def Observation.IsFaithful
-    (s : X → Choreo .oracle (.base (wordSlot ι A).bundle) Out P Q X₂ p)
+    (s : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle) Out P Q X₂ p)
     (obs : Observation X ι A p V b ι₂ U) (G : Decoder X ι A p V b) : Prop :=
-  ∀ x y tr, (⟨toView p tr, verifierLog s x y tr⟩ : OracleView (wordSlot ι A).bundle p) =
+  ∀ x y tr, (⟨toView p tr, verifierLog s x y tr⟩ : OracleView (OracleSlot.word ι A).bundle p) =
     G x (obs x y tr).1 (obs x y tr).2.1 fun i ↦ y ((obs x y tr).2.1 i)
 
 /-- The run of a uniform-query algorithm on an oracle. -/
@@ -77,7 +77,7 @@ output. -/
 def UniformQuery.decoded
     (Sim : UniformQuery X ι A n T (V × ((Fin t → ι₂) × (Fin t → U)) × O)) (sel : Fin b → Fin n)
     (G : Decoder X ι A p V b) :
-    UniformQuery X ι A n (X × T) (OracleView (wordSlot ι A).bundle p) where
+    UniformQuery X ι A n (X × T) (OracleView (OracleSlot.word ι A).bundle p) where
   init x := (fun s ↦ (x, s)) <$> Sim.init x
   decide s Q a := (fun r ↦ G s.1 r.1 (fun i ↦ Q (sel i)) fun i ↦ a (sel i)) <$> Sim.decide s.2 Q a
 
@@ -98,8 +98,8 @@ honest verifier, with the log of its queries to the input word and to the oracle
 distance at most `ζ` from the output of a simulator that makes `n` uniform queries to the input
 word. -/
 def ViewHVZKOn [HasUniformChallenges p]
-    (s : X → Choreo .oracle (.base (wordSlot ι A).bundle) Out P Q X₂ p)
-    (Sim : UniformQuery X ι A n T (OracleView (wordSlot ι A).bundle p)) (x : X)
+    (s : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle) Out P Q X₂ p)
+    (Sim : UniformQuery X ι A n T (OracleView (OracleSlot.word ι A).bundle p)) (x : X)
     (inp : ProbComp ((ι → A) × P)) (ζ : ℝ) : Prop :=
   discreteTVDist (inp >>= fun yw ↦ honestView s x yw.1 yw.2)
     (inp >>= fun yw ↦ Sim.run x yw.1) ≤ ζ
@@ -110,7 +110,7 @@ omit [SampleableType ι] in
 /-- The view of the honest verifier is decoded from the extended view of a faithful
 observation. -/
 theorem honestView_evalDistEq_map_extView
-    {s : X → Choreo .oracle (.base (wordSlot ι A).bundle) Out P Q X₂ p}
+    {s : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle) Out P Q X₂ p}
     {obs : Observation X ι A p V b ι₂ U} {G : Decoder X ι A p V b} (h : obs.IsFaithful s G)
     (ans : X₂ → U → A₂) (D : UniformQuery X₂ ι₂ A₂ t S O) (x : X) (y : ι → A) (w : P) :
     honestView s x y w =ᵈ
@@ -129,7 +129,7 @@ theorem honestView_evalDistEq_map_extView
 honest-verifier zero knowledge of the observed run gives honest-verifier zero knowledge for the
 view of the verifier, with the decoded simulator. -/
 theorem ViewHVZKOn.of_hvzk
-    {s : X → Choreo .oracle (.base (wordSlot ι A).bundle) Out P Q X₂ p}
+    {s : X → Choreo .oracle (.base (OracleSlot.word ι A).bundle) Out P Q X₂ p}
     {obs : Observation X ι A p V b ι₂ U} {G : Decoder X ι A p V b} (h_f : obs.IsFaithful s G)
     {ans : X₂ → U → A₂} {D : UniformQuery X₂ ι₂ A₂ t S O}
     {Sim : UniformQuery X ι A n T (V × ((Fin t → ι₂) × (Fin t → U)) × O)} {sel : Fin b → Fin n}
@@ -150,4 +150,4 @@ theorem ViewHVZKOn.of_hvzk
 
 end ViewBridge
 
-end Zook
+end Interactive.UniformQueryZK

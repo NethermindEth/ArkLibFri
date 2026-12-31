@@ -7,7 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Zook.Interaction.Base
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Base
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptExecution
+public import ArkLib.Interactive.Security.UniformQueryZK.Script
 
 /-! # ZOOK: zero knowledge of the base-case script
 
@@ -42,6 +42,8 @@ protocol, in `ZeroKnowledge/ZookView.lean`.
 @[expose] public section
 
 namespace Zook
+
+open Interactive.UniformQueryZK
 
 open Interactive Interactive.Choreo Interaction OracleComp
 open scoped RightActions
