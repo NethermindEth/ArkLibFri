@@ -1625,6 +1625,7 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptSumcheck
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptView
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Stage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Sumcheck
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.VerifierCompose
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.VerifierView
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View
 public import ArkLib.Relation.Basic
