@@ -5,38 +5,22 @@ Authors: Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Base
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Chain
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Honest
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Stage
 
-/-! # ZOOK: zero knowledge of the protocol
+/-! # ZOOK: the closed form of the honest run of a stage
 
-Theorem 10.2 of [CFW26]: ZOOK is honest-verifier zero-knowledge on fresh inputs, with error
-`∑ᵢ (2^{kᵢ} ζ_{Cᵢ} + 2^{kᵢ₊₁} ζ_{Cᵢ₊₁} + ζ_{ze,i})`.
+`stagePre` is a probabilistic computation that restates the honest run of the script `stage` up to
+the randomness of the next encoding: the sumcheck with the transcript of the honest prover, then
+the code switch on its output. The round polynomials are `honestRounds`, the output witness is the
+folded state `foldAll`, and the output oracle is the fold of the input oracle. `stagePre_valid` is
+completeness of this run: it maps a true claim to a true claim.
 
-The honest execution of a stage is `stageExecution` with the transcript of the honest prover of
-the scripts: the round polynomials are `honestRounds`, the output witness is the folded state
-`foldAll`, and the output oracle is the fold of the input oracle. `stagePre_valid` is completeness
-of this execution: it maps a true claim to a true claim. `zookExecution` chains the stages and ends
-with the base case, and `zookExecution_hvzk` is the theorem.
-
-## The last code
-
-[CFW26] gives the last code no mask (`p_n := 0`) and no interleaving (`k_n := 0`), and asks that
-its encoding is zero-knowledge with no spare coordinate. Here every code has a mask of length `p`,
-and the base case runs on the interleaved code of level `N`. The hypothesis `h_zk_base` of
-`zookExecution_hvzk` is zero knowledge of this interleaved encoding under a uniform mask and
-uniform seeds. For `K N = 0` there is one row and its mask is uniform, so the hypothesis asks for
-zero knowledge of `Enc N` under uniform randomness, as [CFW26] does.
-
-## Executions and scripts
-
-`zookExecution` is a probabilistic computation that restates the honest run of the script `zook`
-of `Interaction/Protocol.lean`. It calls the prover's functions of the scripts
-(`honestRoundPoly`, `foldWitness`), but it is not derived from the script: no theorem relates it
-to `Choreo.jointRun`. The witness of an execution holds the randomness as a mask and the seeds of
-the rows, and the witness of a script holds it as one vector; `maskSeed` is the bijection.
+`stagePre` is not derived from the script. `stage_run_evalDistEq` in
+`ZeroKnowledge/ScriptStage.lean` shows that the observed run of the script has its distribution,
+and the zero-knowledge theorem `zook_hvzk` of `ZeroKnowledge/ScriptProtocol.lean` is stated for
+the script. The witness of `stagePre` holds the randomness as a mask and the seeds of the rows,
+and the witness of a script holds it as one vector; `maskSeed` is the bijection.
 
 ## Correspondence with [CFW26]
 
@@ -44,7 +28,6 @@ the rows, and the witness of a script holds it as one vector; `maskSeed` is the 
 * `sumcheck_exact`: Construction 6.4.
 * `stagePre`, `stagePre_valid`: Theorem 9.12.
 * `IsZKEncoding.masked`: Claims 3.24 and 3.26.
-* `zookExecution`, `zookSimulator`, `zookZKError`, `zookExecution_hvzk`: Theorem 10.2.
 
 ## References
 
@@ -250,210 +233,5 @@ theorem IsZKEncoding.masked {Enc_C : MessageWithRandomness R ℓ a (p dₘ (d + 
       (x.1, fun b ↦ s_b x.2 b)).comap (Equiv.refl _)
 
 end Masked
-
-section Protocol
-
-variable {R M St₀ S O : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M]
-  {Ch : Set R} {dₘ d w td : ℕ}
-  {ι Dood Dze : ℕ → Type} {K ℓ a r rood tood t : ℕ → ℕ}
-  [SampleableType Ch] [SampleableType R] [∀ i, SampleableType (ι i)]
-  [∀ i, SampleableType (Dood i)] [∀ i, SampleableType (Dze i)]
-  [∀ i, SampleableType (Rows R (K i) (r i))]
-
-/-- Stage `i` of ZOOK up to the randomness of the next encoding, with the transcript of the honest
-prover. -/
-def zookPre
-    (m : Fin dₘ → M)
-    (Enc : ∀ i, MessageWithRandomness R (ℓ i) (a i) (p dₘ (d + 2)) (r i) →ₗ[Rᵐᵒᵖ]
-      (ι i → Fin w → M))
-    (h_dim : ∀ i, ℓ i + a i + p dₘ (d + 2) + r i + rood i =
-      2 ^ K (i + 1) * ℓ (i + 1) + 2 ^ K (i + 1) * a (i + 1))
-    (zeood : ∀ i, Dood i →
-      Matrix (Fin (tood i)) (Fin (ℓ i + a i + p dₘ (d + 2) + r i + rood i)) M)
-    (ze : ∀ i, Dze i → Matrix (Fin (1 + tood i + t i * w)) (Fin 1) R)
-    (S₀ : ⟨M{2 ^ K 0 * ℓ 0 + 2 ^ K 0 * a 0}|(St₀)) (i : ℕ) :
-    M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i →
-      (ι i → BHypercube (K i) → Fin w → M) →
-      (Fin (2 ^ K i * ℓ i + 2 ^ K i * a i) → R) × (Mask R (K i) dₘ (d + 2) × Rows R (K i) (r i)) →
-      ProbComp (CompView (SumcheckView M Ch (K i) d) (ι i) (BHypercube (K i) → Fin w → M)
-          (SwitchView M (Dood i) (Dze i) (tood i)) (t i) × (Fin 0 → ι i) ×
-        (M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w (i + 1)) ×
-        (Fin (2 ^ K (i + 1) * ℓ (i + 1) + 2 ^ K (i + 1) * a (i + 1)) → R)) :=
-  stagePre m (leftForm (zookForm m Enc h_dim zeood ze S₀ i))
-    (rightForm (zookForm m Enc h_dim zeood ze S₀ i))
-    (fun G j ↦ G (Fin.cast (h_dim i).symm j)) (zeood i) (ze i)
-
-/-- The base case of ZOOK at level `i`, on a witness of the interleaved code whose randomness is a
-mask and the seeds of the rows. -/
-def zookLast
-    (m : Fin dₘ → M)
-    (Enc : ∀ i, MessageWithRandomness R (ℓ i) (a i) (p dₘ (d + 2)) (r i) →ₗ[Rᵐᵒᵖ]
-      (ι i → Fin w → M))
-    (h_dim : ∀ i, ℓ i + a i + p dₘ (d + 2) + r i + rood i =
-      2 ^ K (i + 1) * ℓ (i + 1) + 2 ^ K (i + 1) * a (i + 1))
-    (zeood : ∀ i, Dood i →
-      Matrix (Fin (tood i)) (Fin (ℓ i + a i + p dₘ (d + 2) + r i + rood i)) M)
-    (ze : ∀ i, Dze i → Matrix (Fin (1 + tood i + t i * w)) (Fin 1) R)
-    (S₀ : ⟨M{2 ^ K 0 * ℓ 0 + 2 ^ K 0 * a 0}|(St₀)) (i : ℕ) :
-    Execution (M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i) (ι i)
-      (BHypercube (K i) → Fin w → M)
-      ((Fin (2 ^ K i * ℓ i + 2 ^ K i * a i) → R) × (Mask R (K i) dₘ (d + 2) × Rows R (K i) (r i)))
-      (BaseView R M (BHypercube (K i) → Fin w → M) Ch (2 ^ K i * ℓ i + 2 ^ K i * a i)
-        (2 ^ K i * (p dₘ (d + 2) + r i)) (t i)) (t i) Unit Unit Unit Unit Unit :=
-  (baseExecution (Enc_C_flatₗ (Enc i)) (zookForm m Enc h_dim zeood ze S₀ i)).comapWit
-    fun wit ↦ (wit.1, flatRand wit.2.1 wit.2.2)
-
-/-- The honest execution of ZOOK: `N` stages, then the base case. -/
-def zookExecution
-    (N : ℕ) (m : Fin dₘ → M)
-    (Enc : ∀ i, MessageWithRandomness R (ℓ i) (a i) (p dₘ (d + 2)) (r i) →ₗ[Rᵐᵒᵖ]
-      (ι i → Fin w → M))
-    (h_dim : ∀ i, ℓ i + a i + p dₘ (d + 2) + r i + rood i =
-      2 ^ K (i + 1) * ℓ (i + 1) + 2 ^ K (i + 1) * a (i + 1))
-    (zeood : ∀ i, Dood i →
-      Matrix (Fin (tood i)) (Fin (ℓ i + a i + p dₘ (d + 2) + r i + rood i)) M)
-    (ze : ∀ i, Dze i → Matrix (Fin (1 + tood i + t i * w)) (Fin 1) R)
-    (S₀ : ⟨M{2 ^ K 0 * ℓ 0 + 2 ^ K 0 * a 0}|(St₀)) :=
-  tailExecution (fun i ↦ maskedEnc (k := K i) (Enc i))
-    (zookPre (Ch := Ch) m Enc h_dim zeood ze S₀) (zookLast (Ch := Ch) m Enc h_dim zeood ze S₀) N 0
-
-/-- The simulator of ZOOK: the simulator of each stage for the distinguisher that runs the simulator
-of the rest, ending with the simulator of the base case. -/
-def zookSimulator
-    (N : ℕ) (m : Fin dₘ → M)
-    (Enc : ∀ i, MessageWithRandomness R (ℓ i) (a i) (p dₘ (d + 2)) (r i) →ₗ[Rᵐᵒᵖ]
-      (ι i → Fin w → M))
-    (h_dim : ∀ i, ℓ i + a i + p dₘ (d + 2) + r i + rood i =
-      2 ^ K (i + 1) * ℓ (i + 1) + 2 ^ K (i + 1) * a (i + 1))
-    (zeood : ∀ i, Dood i →
-      Matrix (Fin (tood i)) (Fin (ℓ i + a i + p dₘ (d + 2) + r i + rood i)) M)
-    (ze : ∀ i, Dze i → Matrix (Fin (1 + tood i + t i * w)) (Fin 1) R)
-    (S₀ : ⟨M{2 ^ K 0 * ℓ 0 + 2 ^ K 0 * a 0}|(St₀))
-    (simC : ∀ i, (Fin (t i) → ι i) → ProbComp (Fin (t i) → Fin w → M))
-    (simze : ∀ i, ProbComp (Dood i × (Fin (tood i) → M)))
-    (D : UniformQuery Unit Unit Unit td S O) :=
-  tailSimulator (q := t) (bs := fun _ ↦ 0) (bb := t)
-    (X := fun i ↦ M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i)
-    (A := fun i ↦ BHypercube (K i) → Fin w → M)
-    (Vs := fun i ↦ CompView (SumcheckView M Ch (K i) d) (ι i) (BHypercube (K i) → Fin w → M)
-      (SwitchView M (Dood i) (Dze i) (tood i)) (t i))
-    (fun i S' O'
-        (D' : UniformQuery (M × StageState M (zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i) R
-          Ch (ι i) (Dood i) (Dze i) (K i) dₘ (t i) (tood i) w) (ι (i + 1))
-          (BHypercube (K (i + 1)) → Fin w → M) (t (i + 1)) S' O') ↦
-      stageSimulator (Ch := Ch) (d := d) (ι := ι i) (Dood := Dood i) (Dze := Dze i) m
-        (fun (x : M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i) ε γ ↦
-          baseRounds (K i) (x.1 <• (ε : R)) fun j ↦ (γ j : R))
-        (sumcheckStmt m) sumcheckAns (ze i) (simze i) (rowsSim (k := K (i + 1)) (simC (i + 1)))
-        D')
-    (fun i ↦ baseSimulator (Ch := Ch) (Enc_C_flatₗ (Enc i))
-      (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i) D)
-    (fun _ ↦ Fin.elim0) (fun _ ↦ id) N 0
-
-/-- The error of the simulator of ZOOK: the sum over the stages `i < N` of
-`2^{K_i} ζ_i + 2^{K_{i+1}} ζ_{i+1} + ζ_{ze,i}`. -/
-def zookZKError (K : ℕ → ℕ) (ζ ζze : ℕ → ℝ) (N : ℕ) : ℝ :=
-  ∑ i ∈ Finset.range N, (2 ^ K i * ζ i + (2 ^ K (i + 1) * ζ (i + 1) + ζze i))
-
-omit [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M] [SampleableType Ch] [SampleableType R]
-  [∀ i, SampleableType (ι i)] [∀ i, SampleableType (Dood i)] [∀ i, SampleableType (Dze i)]
-  [∀ i, SampleableType (Rows R (K i) (r i))] in
-/-- The error of a chain whose last reduction is perfect is the sum of the errors of its
-stages. -/
-theorem tailError_eq_sum (ζs : ℕ → ℝ) : ∀ n i : ℕ,
-    tailError ζs (fun _ ↦ 0) n i = ∑ j ∈ Finset.range n, ζs (i + j)
-  | 0, _ => by simp [tailError]
-  | n + 1, i => by
-    rw [tailError, tailError_eq_sum ζs n (i + 1), Finset.sum_range_succ', add_comm]
-    simp [add_assoc, add_comm 1]
-
-/-- **Zero knowledge of ZOOK.** Let `m` generate `M` and let the challenges be central. For every
-stage `i < N`, let the batching zero-evader be central, let `Enc i` be zero-knowledge with `p` spare
-coordinates and error `ζ i`, and let the out-of-domain zero-evader be private with error `ζze i`.
-Let the interleaved encoding of the last code, under a uniform mask and uniform seeds, be
-zero-knowledge with error `2^{K_N} ζ_N`; it is so when `Enc N` is zero-knowledge with `p` spare
-coordinates and error `ζ_N` (`IsZKEncoding.masked`). On a fresh input with a true claim, the
-simulated view of `N` stages and the base case is at distance at most
-`∑ᵢ (2^{Kᵢ} ζᵢ + 2^{Kᵢ₊₁} ζᵢ₊₁ + ζzeᵢ)` from the extended view. The simulator makes `t 0` uniform
-queries to the input oracle. -/
-theorem zookExecution_hvzk
-    (N : ℕ) (h_Ch : ∀ (c : Ch) (y : R), Commute (c : R) y) (h_d : 1 ≤ d)
-    (m : Fin dₘ → M) (h_m : ∀ θ : M, ∃ c : Fin dₘ → R, ∑ u, m u <• c u = θ)
-    (Enc : ∀ i, MessageWithRandomness R (ℓ i) (a i) (p dₘ (d + 2)) (r i) →ₗ[Rᵐᵒᵖ]
-      (ι i → Fin w → M))
-    (h_dim : ∀ i, ℓ i + a i + p dₘ (d + 2) + r i + rood i =
-      2 ^ K (i + 1) * ℓ (i + 1) + 2 ^ K (i + 1) * a (i + 1))
-    (zeood : ∀ i, Dood i →
-      Matrix (Fin (tood i)) (Fin (ℓ i + a i + p dₘ (d + 2) + r i + rood i)) M)
-    (ze : ∀ i, Dze i → Matrix (Fin (1 + tood i + t i * w)) (Fin 1) R)
-    (h_central_ze : ∀ i < N, ∀ ρ j (x : R), Commute (ze i ρ j 0) x)
-    (S₀ : ⟨M{2 ^ K 0 * ℓ 0 + 2 ^ K 0 * a 0}|(St₀))
-    (simC : ∀ i, (Fin (t i) → ι i) → ProbComp (Fin (t i) → Fin w → M)) (ζ : ℕ → ℝ)
-    (h_zk : ∀ i < N, IsZKEncoding
-      (fun x : (Fin (ℓ i + a i + p dₘ (d + 2)) → R) × (Fin (r i) → R) ↦ Enc i (plusMessage x))
-      (t i) (simC i) (ζ i))
-    (h_zk_base : IsZKEncoding (maskedEnc (k := K N) (Enc N)) (t N) (rowsSim (k := K N) (simC N))
-      (2 ^ K N * ζ N))
-    (simze : ∀ i, ProbComp (Dood i × (Fin (tood i) → M))) (ζze : ℕ → ℝ)
-    (h_ze : ∀ i < N, IsPrivateZeroEvader (R := R) (n := ℓ i + a i + p dₘ (d + 2) + r i)
-      (zeood i) (simze i) (ζze i))
-    (D : UniformQuery Unit Unit Unit td S O) (x : M × St₀)
-    (f : Fin (2 ^ K 0 * ℓ 0 + 2 ^ K 0 * a 0) → R) (h_x : ⟪S₀ x.2 0, f⟫ = x.1) :
-    HVZKOn (zookExecution (Ch := Ch) N m Enc h_dim zeood ze S₀) D
-      (zookSimulator N m Enc h_dim zeood ze S₀ simC simze D)
-      (tailSel (q := t) (bs := fun _ ↦ 0) (bb := t) (fun _ ↦ Fin.elim0) (fun _ ↦ id) N 0) x
-      (freshInput (maskedEnc (k := K 0) (Enc 0)) f) (zookZKError K ζ ζze N) := by
-  have h_central : ∀ (c : Ch) (y : R), (c : R) * y = y * c := fun c y ↦ (h_Ch c y).eq
-  have h_next : ∀ i < N, IsZKEncoding (maskedEnc (k := K (i + 1)) (Enc (i + 1))) (t (i + 1))
-      (rowsSim (k := K (i + 1)) (simC (i + 1))) (2 ^ K (i + 1) * ζ (i + 1)) := by
-    intro i h_i
-    rcases Nat.lt_or_ge (i + 1) N with h | h
-    · exact (h_zk (i + 1) h).masked
-    · obtain rfl : N = i + 1 := by omega
-      exact h_zk_base
-  have h := tailExecution_hvzk (q := t) (bs := fun _ ↦ 0) (bb := t)
-    (fun i ↦ maskedEnc (k := K i) (Enc i)) (zookPre (Ch := Ch) m Enc h_dim zeood ze S₀)
-    (zookLast (Ch := Ch) m Enc h_dim zeood ze S₀) D
-    (fun i S' O'
-        (D' : UniformQuery (M × StageState M (zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i) R
-          Ch (ι i) (Dood i) (Dze i) (K i) dₘ (t i) (tood i) w) (ι (i + 1))
-          (BHypercube (K (i + 1)) → Fin w → M) (t (i + 1)) S' O') ↦
-      stageSimulator (Ch := Ch) (d := d) (ι := ι i) (Dood := Dood i) (Dze := Dze i) m
-        (fun (x : M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i) ε γ ↦
-          baseRounds (K i) (x.1 <• (ε : R)) fun j ↦ (γ j : R))
-        (sumcheckStmt m) sumcheckAns (ze i) (simze i) (rowsSim (k := K (i + 1)) (simC (i + 1)))
-        D')
-    (fun i ↦ baseSimulator (Ch := Ch) (Enc_C_flatₗ (Enc i))
-      (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i) D)
-    (fun _ ↦ Fin.elim0) (fun _ ↦ id)
-    (fun i x msg ↦ ⟪zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i x.2 0, msg⟫ = x.1)
-    (fun i ↦ 2 ^ K i * ζ i + (2 ^ K (i + 1) * ζ (i + 1) + ζze i)) (fun _ ↦ 0) N 0
-    (fun i _ x msg h_v ↦ baseExecution_hvzk_fresh (Enc_C_flatₗ (Enc i))
-      (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i) D (maskedEnc (Enc i))
-      (fun wit ↦ (wit.1, flatRand wit.2.1 wit.2.2)) x.1 x.2 msg fun rnd ↦ ⟨rfl, h_v⟩)
-    (fun i _ h_i S' O' D' x msg h_v ↦ by
-      have h_s := stageExecution_hvzk m (Enc i) h_m h_Ch (h_zk i (by omega))
-        (sumcheckClaim m (leftForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i))
-          (rightForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i)))
-        (fun (x : M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i) ε γ ↦
-          baseRounds (K i) (x.1 <• (ε : R)) fun j ↦ (γ j : R))
-        (sumcheckStmt m) (fun _ ↦ sumcheckWit) sumcheckAns
-        (maskedEnc (k := K (i + 1)) (Enc (i + 1)))
-        (fun G j ↦ G (Fin.cast (h_dim i).symm j)) (zeood i) (ze i) (h_ze i (by omega))
-        (h_next i (by omega)) D' x msg fun ε γ ↦ ⟨x.1 <• (ε : R),
-          sumcheckClaim_consistent h_central h_d _ _ m x msg
-            (by rw [slsla_leftForm_rightForm]; exact h_v) ε γ,
-          consistent_baseRounds _ _ _⟩
-      rw [stageExecution_eq_fresh_stagePre] at h_s
-      exact h_s)
-    (fun i _ h_i x msg h_v rnd out h_out ↦ stagePre_valid h_central h_d (Enc i) _ _ m (h_dim i)
-      (zeood i) (ze i) (h_central_ze i (by omega)) x msg rnd
-      (by rw [slsla_leftForm_rightForm]; exact h_v) out h_out)
-    x f h_x
-  rw [tailError_eq_sum] at h
-  simp only [zero_add] at h
-  exact h
-
-end Protocol
 
 end Zook

@@ -137,12 +137,6 @@ def HVZKOn [SampleableType ι] [SampleableType ι'] {n : ℕ}
   discreteTVDist (inp >>= fun yw ↦ E.extView D x yw.1 yw.2)
     (inp >>= fun yw ↦ Sim.simView (V := V) sel x yw.1) ≤ ζ
 
-/-- A reduction run on a witness that is computed from another witness. -/
-def Execution.comapWit {W₀ : Type} (E : Execution X ι A W V b X' W' ι' U A') (g : W₀ → W) :
-    Execution X ι A W₀ V b X' W' ι' U A' where
-  run x y w := E.run x y (g w)
-  ans := E.ans
-
 /-- Honest-verifier zero knowledge on every input that a distribution can produce gives
 honest-verifier zero knowledge on the distribution. -/
 theorem HVZKOn.of_forall [SampleableType ι] [SampleableType ι'] {n : ℕ}

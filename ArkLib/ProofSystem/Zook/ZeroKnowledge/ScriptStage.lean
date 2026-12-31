@@ -29,13 +29,13 @@ shows that the observed run has the distribution of the stage of `ZeroKnowledge/
 * `stage_run_evalDistEq_fresh`: a stage has fresh output, in the witness types of the script.
 * `evalClaim_stage_snd`: the output word of a stage is the word that the observation records.
 * `stagePreVec_valid`: a stage maps true claims to true claims.
-* `stage_isFreshHVZK`: the stage script is honest-verifier zero-knowledge on true claims and fresh
-  input words.
+* `stage_hvzk`: the stage script is honest-verifier zero-knowledge on true claims and fresh input
+  words.
 
 ## Correspondence with [CFW26]
 
 * `stage_run_evalDistEq`: the honest prover of Theorem 9.12.
-* `stage_isFreshHVZK`: Theorem 9.12, for the script.
+* `stage_hvzk`: Theorem 9.12, for the script.
 
 ## References
 
@@ -376,10 +376,10 @@ section ZeroKnowledge
 
 variable {t' : ℕ} [SampleableType ι'] [SampleableType (Rows R K r)] [SampleableType (Rows R K' r')]
 
-/-- **Zero knowledge of the stage script.** On a true claim and a fresh input word, the observed
-honest run of the script `stage` is honest-verifier zero-knowledge with error
-`2^K ζ + (ζ_C' + ζ_ze)`, with a simulator that makes `t` uniform queries to the input word. -/
-theorem stage_isFreshHVZK (m : Fin dₘ → M)
+/-- **Zero knowledge of the stage script.** On a true claim and a fresh input word, the simulated
+view of `stageSimulator` is at distance at most `2^K ζ + (ζ_C' + ζ_ze)` from the observed honest
+run of the script `stage`. The simulator makes `t` uniform queries to the input word. -/
+theorem stage_hvzk (m : Fin dₘ → M)
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ (d + 2)) r →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
     {simC : (Fin t → ι) → ProbComp (Fin t → Fin w → M)} {ζ : ℝ}
     (h_m : ∀ θ : M, ∃ c : Fin dₘ → R, ∑ u, m u <• c u = θ)
@@ -394,16 +394,18 @@ theorem stage_isFreshHVZK (m : Fin dₘ → M)
     {simze : ProbComp (Dood × (Fin tood → M))}
     {simC' : (Fin t' → ι') → ProbComp (Fin t' → BHypercube K' → «Σ₂»)} {ζze ζC' : ℝ}
     (h_ze : IsPrivateZeroEvader (R := R) (n := ℓ + a + p dₘ (d + 2) + r) zeood simze ζze)
-    (h_C' : IsZKEncoding (maskedEnc (k := K') Enc_C₂) t' simC' ζC') :
-    IsFreshHVZK (scriptExecution (stage (Ch := Ch) m sl slₐ Enc_C₂ h_dim zeood ze)
-        stageObservation (fun _ u ↦ u))
-      (Function.uncurry (Enc_C_flat' (k := K) Enc_C))
-      (fun x f ↦ ⟪slsla sl slₐ x.2 0, f⟫ = x.1) t t' (2 ^ K * ζ + (ζC' + ζze)) := by
-  intro S O D
+    (h_C' : IsZKEncoding (maskedEnc (k := K') Enc_C₂) t' simC' ζC') {S O : Type}
+    (D : UniformQuery (M × StageState M St R Ch ι Dood Dze K dₘ t tood w) ι'
+      (BHypercube K' → «Σ₂») t' S O)
+    (x : M × St) (f : Fin (2 ^ K * ℓ + 2 ^ K * a) → R) (h_x : ⟪slsla sl slₐ x.2 0, f⟫ = x.1) :
+    HVZKOn (scriptExecution (stage (Ch := Ch) m sl slₐ Enc_C₂ h_dim zeood ze)
+        stageObservation (fun _ u ↦ u)) D
+      (stageSimulator (Ch := Ch) (d := d) m
+        (fun (x : M × St) ε γ ↦ baseRounds K (x.1 <• (ε : R)) fun j ↦ (γ j : R))
+        (sumcheckStmt m) sumcheckAns ze simze simC' D) Fin.elim0 x
+      (freshInput (Function.uncurry (Enc_C_flat' (k := K) Enc_C)) f)
+      (2 ^ K * ζ + (ζC' + ζze)) := by
   have h_central : ∀ (c : Ch) (y : R), (c : R) * y = y * c := fun c y ↦ (h_Ch c y).eq
-  refine ⟨_, stageSimulator (Ch := Ch) (d := d) m
-    (fun (x : M × St) ε γ ↦ baseRounds K (x.1 <• (ε : R)) fun j ↦ (γ j : R))
-    (sumcheckStmt m) sumcheckAns ze simze simC' D, Fin.elim0, fun x f h_x ↦ ?_⟩
   have h_old := stageExecution_hvzk m Enc_C h_m h_Ch h_zk (sumcheckClaim m sl slₐ)
     (fun (x : M × St) ε γ ↦ baseRounds K (x.1 <• (ε : R)) fun j ↦ (γ j : R))
     (sumcheckStmt m) (fun _ ↦ sumcheckWit) sumcheckAns (maskedEnc (k := K') Enc_C₂)

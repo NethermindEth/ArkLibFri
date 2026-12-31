@@ -4,14 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Julian Sutherland
 -/
 
-import ArkLib.ProofSystem.Zook.ZeroKnowledge.Protocol
+import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptProtocol
 import ArkLibTest.ProofSystem.Zook.Interaction.Protocol
 
 /-!
-# ZOOK: the honest execution and the simulator run over `ZMod 7`
+# ZOOK: the observed honest run and the simulator run over `ZMod 7`
 
-These checks run `zookExecution`, the honest execution of ZOOK [CFW26] that the zero-knowledge
-theorem is stated for, and its simulator `zookSimulator`. The fixture is that of
+These checks run the observed honest run of the script `zook` [CFW26], which the zero-knowledge
+theorem `zook_hvzk` is stated for, and its simulator `zookSimulator`. The fixture is that of
 `ArkLibTest/ProofSystem/Zook/Interaction/Protocol.lean`: one stage and the base case over `ZMod 7`,
 the message `msg₀` and its word `word₀`. The coins are counted from a seed `s`: the draw number
 `i` from `Fin (n + 1)` answers `i % (n + 1)`. The first two draws are `ε = s` and `γ = s + 1`.
@@ -42,7 +42,7 @@ position, where `y'` is the word of the second code and `g` the mask word.
 2. On the false claim `3`, the simulated view passes both checks: the simulator reads the claim
    and no witness. The honest view fails the sum check, because `ĥ(0) + ĥ(1) = 5 + 2 ε`, unless
    `ε = 0`, which is the seed `0`. The two views differ on a false claim, and
-   `zookExecution_hvzk` is stated for true claims.
+   `zook_hvzk` is stated for true claims.
 
 The simulators of the encodings and of the out-of-domain zero-evader are parameters of
 `zookSimulator`. Here they answer uniformly. The two checks hold for every answer of these
@@ -57,14 +57,16 @@ given.
 
 namespace Zook.ZeroKnowledgeTest
 
-open OracleComp Zook.ProtocolTest
+open OracleComp Interactive Zook.ProtocolTest
 
-/-- The honest execution of ZOOK with one stage on the fixture. -/
+/-- The observed honest run of the script of ZOOK with one stage on the fixture. -/
 def execution :=
-  zookExecution (R := F) (M := F) (St₀ := Unit) (Ch := Ch) (dₘ := 1) (d := 1) (w := 1)
-    (ι := fun _ ↦ Fin 7) (Dood := fun _ ↦ F) (Dze := fun _ ↦ F) (K := dimK) (ℓ := dimℓ)
-    (a := dimA) (r := fun _ ↦ 1) (rood := fun _ ↦ 1) (tood := fun _ ↦ 1) (t := fun _ ↦ 1)
-    1 m (fun i ↦ rs (dimℓ i) (dimA i) 1) dim_eq zeood ze S₀
+  scriptExecution zookScript
+    (zookObservation (R := F) (M := F) (St₀ := Unit) (Ch := Ch) (dₘ := 1) (d := 1) (w := 1)
+      (ι := fun _ ↦ Fin 7) (Dood := fun _ ↦ F) (Dze := fun _ ↦ F) (K := dimK) (ℓ := dimℓ)
+      (a := dimA) (r := fun _ ↦ 1) (rood := fun _ ↦ 1) (tood := fun _ ↦ 1) (t := fun _ ↦ 1)
+      1 m (fun i ↦ rs (dimℓ i) (dimA i) 1) dim_eq zeood ze S₀)
+    (fun _ _ ↦ ())
 
 /-- A distinguisher that makes no query. -/
 def noDistinguisher : UniformQuery Unit Unit Unit 0 Unit Unit where
@@ -121,15 +123,15 @@ def checks (μ : F) (v : View) : Bool × Bool :=
 number of coins drawn. -/
 def honestRun (μ : F) (s : ℕ) : View × ℕ :=
   let out := (simulateQ countingCoins
-    (execution.extView noDistinguisher (μ, ()) word₀ (msg₀, maskSeed₀))).run s
+    (execution.extView noDistinguisher (μ, ()) word₀ (msg₀, rand₀))).run s
   (out.1.1, out.2 - s)
 
 /-- The view of the simulator on the claim `μ` with oracle access to the input word, with the
 coins counted from `s`. -/
 def simulatedRun (μ : F) (s : ℕ) : View :=
   let out := (simulateQ countingCoins
-    (simulator.simView (V := View) (tailSel (q := fun _ ↦ 1) (bs := fun _ ↦ 0)
-      (bb := fun _ ↦ 1) (fun _ ↦ Fin.elim0) (fun _ ↦ id) 1 0) (μ, ()) word₀)).run s
+    (simulator.simView (V := View) (loopSel (nq := fun _ ↦ 1) (b := fun _ ↦ 0)
+      (fun _ ↦ Fin.elim0) 1 id) (μ, ()) word₀)).run s
   out.1.1
 
 /-- info: ((5, 3, 4, [3, 4, 1]), 26) -/
@@ -153,8 +155,8 @@ def simulatedRun (μ : F) (s : ℕ) : View :=
 /-! ### Axioms -/
 
 run_cmd do
-  for ax in ← Lean.collectAxioms ``Zook.zookExecution_hvzk do
+  for ax in ← Lean.collectAxioms ``Zook.zook_hvzk do
     unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
-      throwError "unexpected axiom {ax} in Zook.zookExecution_hvzk"
+      throwError "unexpected axiom {ax} in Zook.zook_hvzk"
 
 end Zook.ZeroKnowledgeTest
