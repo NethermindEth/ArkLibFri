@@ -39,6 +39,9 @@ verifier of `zook` needs.
 * `Choreo.VerifierComp.mapBundle_mapBundle`: moving a program along two maps.
 * `Choreo.Public.compile_mapBundle`: the compiled verifier of a script moved along a map.
 * `Choreo.Public.traceOn_compile_bindPath`: the queries of the verifier of a composition.
+* `Choreo.Public.compile_comp`, `Choreo.VerifierComp.traceOn_eq_flatMap`: the compiled verifier
+  along routes that go through a map, and its queries. They express the queries of a part of a
+  composition by the queries of that part on its own.
 -/
 
 @[expose] public section
@@ -122,6 +125,12 @@ theorem snd_comp_split :
 
 end Split
 
+/-- A pair of maps after a map is the pair of the composites. -/
+theorem pair_comp (h : OracleMap In Mid) (g : OracleMap In Out) (φ : OracleMap B In) :
+    (h.pair g).comp φ = (h.comp φ).pair (g.comp φ) :=
+  ext' rfl fun q ↦ by
+    cases q <;> rfl
+
 end OracleMap
 
 namespace Choreo
@@ -141,6 +150,38 @@ theorem mapBundle_mapBundle (m : OracleMap c'.bundle c.bundle)
       exact congrArg _ (funext fun a ↦ mapBundle_mapBundle m r (k a))
   | .checkThen _ _ k => by
       simp only [mapBundle, mapBundle_mapBundle m r k]
+
+/-- Moving a bind along an oracle map. -/
+theorem mapBundle_bind (m : OracleMap c'.bundle c.bundle) (f : α → VerifierComp c β) :
+    (prog : VerifierComp c α) →
+    (prog.bind f).mapBundle m = (prog.mapBundle m).bind fun a ↦ (f a).mapBundle m
+  | .pure _ => rfl
+  | .queryThen h q k => by
+      simp only [VerifierComp.bind, mapBundle]
+      exact congrArg _ (funext fun a ↦ mapBundle_bind m f (k a))
+  | .checkThen _ _ k => by
+      simp only [VerifierComp.bind, mapBundle, mapBundle_bind m f k]
+
+/-- The trace of a program along a map `φ`: each query of its trace on the data that `φ` gives
+is replaced by the queries that `φ` makes to answer it. -/
+theorem traceOn_eq_flatMap {FullB FullB' : OracleBundle} (φ : OracleMap FullB' FullB)
+    (D : FullB'.Data) :
+    (prog : VerifierComp (.base FullB) α) →
+    traceOn φ D prog = (traceOn (OracleMap.id FullB) (φ.f D) prog).flatMap fun e ↦
+      (loggedRun (FullB'.answer D) (φ.impl e.1)).2
+  | .pure _ => rfl
+  | .queryThen h q k => by
+      simp only [traceOn, List.flatMap_append, OracleMap.comp_id, OracleMap.id_f]
+      rw [traceOn_eq_flatMap φ D (k _)]
+      congr 1
+      have h_log := loggedRun_simulateQ (FullB'.answer D) φ.impl (FullB.answer (φ.f D))
+        (φ.law D) (h.impl q)
+      exact congrArg Prod.snd h_log
+  | .checkThen _ ok k => by
+      cases ok
+      · rfl
+      · simp only [traceOn, ite_true]
+        exact traceOn_eq_flatMap φ D k
 
 end VerifierComp
 
@@ -343,6 +384,57 @@ theorem traceOn_compile_bindPath {Mid Out : OracleBundle} {StmtMid : Type} {c : 
               (suffixMsgs v msgs))
         else [] :=
   traceOn_compile_bindPath_aux s₁ Out StmtOut p₂ s₂ v route msgs D
+
+/-- The statement of `compile_comp` at each mode. -/
+def CompileCompProp (FullB FullB' Out : OracleBundle) (StmtOut : Type) :
+    {m : Mode} → {c : OracleScope} → {p : m.Tree} → Public m c Out StmtOut p → Prop
+  | .plain, _, _, _ => True
+  | .oracle, c, p, s =>
+      ∀ (φ : OracleMap FullB' FullB) (v : ViewTranscript p) (route : OracleMap FullB c.bundle)
+        (msgs : OracleMap FullB (oracleMessageBundle p v.path)),
+        s.compile v (route.comp φ) (msgs.comp φ) =
+          (s.compile v route msgs).mapBundle (c := .base FullB) (c' := .base FullB') φ
+
+/-- `compile_comp` at each mode, by recursion on the script. -/
+theorem compile_comp_aux {FullB' : OracleBundle} :
+    {m : Mode} → {c : OracleScope} → {p : m.Tree} → (s : Public m c Out StmtOut p) →
+    CompileCompProp FullB FullB' Out StmtOut s
+  | .plain, _, _, _ => trivial
+  | .oracle, _, _, .finish _ decision => fun φ _ route _ ↦
+      (VerifierComp.mapBundle_mapBundle (c' := .base FullB) (c'' := .base FullB') route φ
+        decision).symm
+  | .oracle, _, _, .send _ k => fun φ ⟨x, v⟩ route msgs ↦ compile_comp_aux (k x) φ v route msgs
+  | .oracle, c, _, .sendOracle X I (rest := rest) k => fun φ ⟨⟨⟩, v⟩ route msgs ↦ by
+      have ih := compile_comp_aux (k (OracleMap.snd c.bundle (OracleBundle.of X I))) φ v
+        (route.pair ((OracleMap.fst _ _).comp msgs))
+        ((OracleMap.snd (OracleBundle.of X I) _).comp msgs)
+      have e₁ : ((OracleMap.fst (OracleBundle.of X I) _).comp msgs).comp φ =
+          (OracleMap.fst (OracleBundle.of X I) _).comp (msgs.comp φ) :=
+        OracleMap.comp_assoc _ _ _
+      have e₂ : ((OracleMap.snd (OracleBundle.of X I)
+            (oracleMessageBundle rest (Generic.Transcript.path v))).comp msgs).comp φ =
+          (OracleMap.snd (OracleBundle.of X I) _).comp (msgs.comp φ) :=
+        OracleMap.comp_assoc _ _ _
+      rw [OracleMap.pair_comp] at ih
+      refine Eq.trans ?_ ih
+      rw [e₁, e₂]
+      rfl
+  | .oracle, _, _, .challenge _ k => fun φ ⟨ch, v⟩ route msgs ↦
+      compile_comp_aux (k ch) φ v route msgs
+  | .oracle, _, _, .verifierRun prog k => fun φ v route msgs ↦ by
+      simp only [compile]
+      rw [VerifierComp.mapBundle_bind (c := .base FullB) (c' := .base FullB'),
+        VerifierComp.mapBundle_mapBundle (c' := .base FullB) (c'' := .base FullB')]
+      exact congrArg _ (funext fun a ↦ compile_comp_aux (k a) φ v route msgs)
+
+/-- The compiled verifier of a script along routes that go through a map `φ` is the compiled
+verifier moved along `φ`. -/
+theorem compile_comp {FullB' : OracleBundle} {c : OracleScope} {p : OracleProtocolSpec}
+    (s : Public .oracle c Out StmtOut p) (φ : OracleMap FullB' FullB) (v : ViewTranscript p)
+    (route : OracleMap FullB c.bundle) (msgs : OracleMap FullB (oracleMessageBundle p v.path)) :
+    s.compile v (route.comp φ) (msgs.comp φ) =
+      (s.compile v route msgs).mapBundle (c := .base FullB) (c' := .base FullB') φ :=
+  compile_comp_aux s φ v route msgs
 
 end Public
 end Choreo
