@@ -1628,6 +1628,7 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.CodeSwitch
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Encoding
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Honest
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Interleave
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.MaskTranscript
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Masking
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Protocol
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Stage

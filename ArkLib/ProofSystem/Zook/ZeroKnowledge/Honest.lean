@@ -6,7 +6,7 @@ Authors: Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Zook.Interaction.Completeness
-public import ArkLib.ProofSystem.Zook.MaskSumcheck
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.MaskTranscript
 
 /-! # ZOOK: the transcript of the honest sumcheck prover
 
