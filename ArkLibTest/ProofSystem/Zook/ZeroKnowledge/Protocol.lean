@@ -68,11 +68,6 @@ def execution :=
       1 m (fun i ↦ rs (dimℓ i) (dimA i) 1) dim_eq zeood ze S₀)
     (fun _ _ ↦ ())
 
-/-- A distinguisher that makes no query. -/
-def noDistinguisher : UniformQuery Unit Unit Unit 0 Unit Unit where
-  init _ := pure ()
-  decide _ _ _ := pure ()
-
 /-- The simulator of ZOOK with one stage on the fixture. The simulators of the encodings and of
 the out-of-domain zero-evader answer uniformly. -/
 def simulator :=

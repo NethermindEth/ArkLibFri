@@ -1622,8 +1622,10 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptProtocol
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptRun
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptStage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptSumcheck
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptView
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Stage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Sumcheck
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.VerifierView
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View
 public import ArkLib.Relation.Basic
 public import ArkLib.Relation.OracleBundle
