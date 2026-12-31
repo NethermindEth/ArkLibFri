@@ -1608,6 +1608,7 @@ public import ArkLib.ProofSystem.Zook.SoundnessRelations
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Base
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Chain
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.CodeSwitch
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.DrawnRun
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Encoding
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Honest
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Interleave
