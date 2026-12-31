@@ -7,7 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Zook.Interaction.Base
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Base
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptView
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptExecution
 
 /-! # ZOOK: zero knowledge of the base-case script
 
@@ -15,29 +15,23 @@ Lemma 7.3 of [CFW26] for the honest run of the script `baseCase` itself. The obs
 `scriptExecution baseCase baseObservation` is perfect honest-verifier zero-knowledge on every input
 of `R_{C,sl}` (`baseCase_hvzk`).
 
-The observation is faithful (`baseObservation_isFaithful`): the view of the verifier that the
-framework compiles from the script, with the log of its queries, is computed from it by
-`baseDecode`. The base case is therefore perfect honest-verifier zero-knowledge for the view of
-its verifier (`baseCase_viewHVZK`).
+The view of the verifier that the framework compiles from the script is treated for the whole
+protocol, in `ZeroKnowledge/ZookView.lean`.
 
 ## Main definitions
 
 * `baseObservation`: what the verifier sees of the base case.
-* `baseDecode`: the view of the verifier and the log of its queries, from the observation.
 * `noDistinguisher`: a distinguisher that makes no query.
 
 ## Main statements
 
 * `scriptRun_baseCase`: the honest run of the base case.
 * `baseCase_hvzk`: zero knowledge of the observed run.
-* `verifierLog_baseCase`: the log of the queries of the verifier of the base case.
-* `baseObservation_isFaithful`: the observation determines the verifier's view.
-* `baseCase_viewHVZK`: zero knowledge for the view of the verifier.
 
 ## Correspondence with [CFW26]
 
 * `scriptRun_baseCase`: the honest run of Construction 7.2.
-* `baseCase_hvzk`, `baseCase_viewHVZK`: Lemma 7.3.
+* `baseCase_hvzk`: Lemma 7.3.
 
 ## References
 
@@ -116,65 +110,9 @@ theorem baseCase_hvzk {S O : Type} {t' : ℕ}
   simp only [h_enc, h_claim]
   exact Eq.subst (motive := fun z ↦ _ =ᵈ z) rfl EvalDistEq.rfl
 
-omit [SampleableType ι] [SampleableType Ch] in
-/-- The log of the verifier of the base case: its queries to the input word at the spot-check
-positions, then its queries to the mask word at the same positions. -/
-theorem verifierLog_baseCase (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St)) (x : M × St)
-    (y : ι → «Σ») (g : ι → «Σ») (μt : M) (γ : Ch) (ans : (Fin ℓ → R) × (Fin r → R))
-    (Q : Fin t → ι) :
-    verifierLog (baseCase (Ch := Ch) (t := t) Enc_C sl) x y
-      (⟨g, ⟨μt, ⟨γ, ⟨ans, ⟨Q, PUnit.unit⟩⟩⟩⟩⟩ :
-        OracleTranscript (baseProtocolSpec R M «Σ» ι Ch ℓ r t)) =
-      ((List.finRange t).flatMap fun i ↦ [⟨.inl (Q i), y (Q i)⟩]) ++
-        ((List.finRange t).flatMap fun i ↦ [⟨.inr (.inl (Q i)), g (Q i)⟩]) := by
-  rw [verifierLog_eq_traceOn]
-  simp only [baseCase, withInputOracles, toPublic, Public.compile]
-  refine (VerifierComp.traceOn_mapBundle _ _ _ _).trans ?_
-  simp only [VerifierComp.traceOn_monadBind, VerifierComp.traceOn_ofFn_query,
-    VerifierComp.eval_ofFn_query_fst, List.all_nil, ↓reduceIte,
-    VerifierComp.traceOn_check, List.nil_append]
-  simp only [OracleMap.comp, OracleMap.weaken, OracleMap.pair, OracleMap.fst, OracleMap.snd,
-    OracleMap.id, PrefixOf.map, QueryImpl.apply_compose, simulateQ_query, simulateQ_map,
-    loggedRun_map, loggedRun_query, OracleQuery.input_query, OracleQuery.cont_query]
-  split_ifs <;> exact congrArg₂ (· ++ ·) rfl (List.append_nil _)
-
-/-- The view of the verifier of the base case, from what is observed: the transcript without the
-mask word, and the log of its queries: the input word at the spot-check positions, then the mask
-word at the same positions. -/
-def baseDecode :
-    Decoder (M × St) ι «Σ» (baseProtocolSpec R M «Σ» ι Ch ℓ r t) (BaseView R M «Σ» Ch ℓ r t) t :=
-  fun _ v Q ys ↦
-    ⟨(⟨PUnit.unit, ⟨v.2.2.1, ⟨v.1, ⟨v.2.2.2, ⟨Q, PUnit.unit⟩⟩⟩⟩⟩ :
-        ViewTranscript (baseProtocolSpec R M «Σ» ι Ch ℓ r t)),
-      ((List.finRange t).flatMap fun i ↦ [⟨.inl (Q i), ys i⟩]) ++
-        ((List.finRange t).flatMap fun i ↦ [⟨.inr (.inl (Q i)), v.2.1 i⟩])⟩
-
-omit [SampleableType ι] [SampleableType Ch] in
-/-- The observation of the base case is faithful: it determines the view of the verifier and the
-log of its queries. -/
-theorem baseObservation_isFaithful (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St)) :
-    (baseObservation (R := R) (M := M) («Σ» := «Σ») (ι := ι) (St := St) (Ch := Ch) (ℓ := ℓ)
-      (r := r) (t := t)).IsFaithful (baseCase (Ch := Ch) (t := t) Enc_C sl) baseDecode := by
-  rintro x y ⟨g, ⟨μt, ⟨γ, ⟨ans, ⟨Q, ⟨⟩⟩⟩⟩⟩⟩
-  exact congrArg (Sigma.mk _) (verifierLog_baseCase Enc_C sl x y g μt γ ans Q)
-
 /-- A distinguisher that makes no query. -/
 def noDistinguisher : UniformQuery Unit Unit Unit 0 Unit Unit where
   init _ := pure ()
   decide _ _ _ := pure ()
-
-/-- **Zero knowledge of the base case, for the view of its verifier.** On every input of
-`R_{C,sl}`, the view of the honest verifier of the script `baseCase`, with the log of its queries,
-has the distribution of the output of the decoded simulator, which makes `t` uniform queries to
-the input word. -/
-theorem baseCase_viewHVZK
-    (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → «Σ»)) (sl : ⟨M{ℓ}|(St))
-    (μ : M) (st : St) (y : ι → «Σ») (f : Fin ℓ → R) (rnd : Fin r → R)
-    (h : R_C_sl Enc_C sl μ st y f rnd) :
-    ViewHVZKOn (baseCase (Ch := Ch) (t := t) Enc_C sl)
-      ((baseSimulator Enc_C sl noDistinguisher).decoded id baseDecode) (μ, st)
-      (pure (y, (f, rnd))) 0 :=
-  ViewHVZKOn.of_hvzk (baseObservation_isFaithful Enc_C sl)
-    (baseCase_hvzk Enc_C sl noDistinguisher μ st y f rnd h)
 
 end Zook
