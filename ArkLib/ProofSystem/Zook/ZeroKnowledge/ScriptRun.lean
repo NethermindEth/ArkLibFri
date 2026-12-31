@@ -33,6 +33,10 @@ The file is generic: it does not mention ZOOK. It is here until its place in
 * `Choreo.coreRun_bindPath`, `Choreo.scriptRun_bind`: the core run of a composition.
 * `Choreo.coreRun_repeatUp`, `Choreo.scriptRun_repeatUp`: the core run of a loop.
 * `Choreo.repeatSplit_repeatJoin`: splitting the transcript of a loop inverts `repeatJoin`.
+* `Choreo.evalClaim_bind`, `Choreo.evalClaim_repeatUp`: the claim of a composition and of a loop
+  on a joined transcript.
+* `Choreo.scriptRun_done_bind`: the honest run of a composition whose first script makes no
+  move.
 * `Choreo.childDraw_uniformDraw_message` and its companions: the uniform draws below a move.
 -/
 
@@ -331,5 +335,68 @@ theorem repeatSplit_repeatJoin : (n : ℕ) → {q : m.Tree} →
       exact Prod.ext (Fin.snoc_init_self trs) rfl
 
 end Split
+
+section Claim
+
+variable {m : Mode} {c : OracleScope} {Mid Out : OracleBundle} {P Q R StmtMid StmtOut : Type}
+
+/-- The claim of a composition on a joined transcript is the claim of the second script, from the
+claim of the first. -/
+theorem evalClaim_bind {p₁ p₂ : m.Tree} (s₁ : Choreo m c Mid P Q StmtMid p₁)
+    (s₂ : StmtMid → Choreo m (.base Mid) Out Q R StmtOut p₂) (d : c.bundle.Data)
+    (tr₁ : Generic.Transcript m.roles p₁) (tr₂ : Generic.Transcript m.roles p₂) :
+    (s₁.bind s₂).evalClaim d (Generic.Transcript.append p₁ (fun _ => p₂) tr₁ tr₂) =
+      (s₂ (s₁.evalClaim d tr₁).1).evalClaim (s₁.evalClaim d tr₁).2 tr₂ := by
+  simp only [evalClaim, eval_bind]
+
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → m.Tree}
+
+/-- The claim after the first `n` rounds of a loop, from the transcripts of the rounds. -/
+def roundsClaim : (n : ℕ) →
+    (body : (i : Fin n) → T i →
+      Choreo m (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i)) →
+    T 0 → (B 0).Data → ((i : Fin n) → Generic.Transcript m.roles (p i)) → T n × (B n).Data
+  | 0, _, x, d, _ => (x, d)
+  | n + 1, body, x, d, trs =>
+      let cl := roundsClaim n (fun i => body i.castSucc) x d (fun i => trs i.castSucc)
+      (body (Fin.last n) cl.1).evalClaim cl.2 (trs (Fin.last n))
+
+/-- The claim of a loop on the transcript joined from those of its rounds and of its tail. -/
+theorem evalClaim_repeatUp : (n : ℕ) → {q : m.Tree} →
+    (body : (i : Fin n) → T i →
+      Choreo m (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i)) →
+    (tail : T n → Choreo m (.base (B n)) Out (W n) R StmtOut q) → (x : T 0) → (d : (B 0).Data) →
+    (trs : (i : Fin n) → Generic.Transcript m.roles (p i)) →
+    (trq : Generic.Transcript m.roles q) →
+    (repeatUp n body tail x).evalClaim d (repeatJoin n trs trq) =
+      (tail (roundsClaim n body x d trs).1).evalClaim (roundsClaim n body x d trs).2 trq
+  | 0, _, _, _, _, _, _, _ => rfl
+  | n + 1, q, body, tail, x, d, trs, trq => by
+      have ih := evalClaim_repeatUp n (fun i => body i.castSucc)
+        (fun y => (body (Fin.last n) y).bind tail) x d (fun i => trs i.castSucc)
+        (Generic.Transcript.append (p n) (fun _ => q) (trs (Fin.last n)) trq)
+      simp only [repeatUp, repeatJoin, roundsClaim]
+      refine ih.trans ?_
+      exact evalClaim_bind _ _ _ _ _
+
+end Claim
+
+/-- **The honest run of a composition whose first script makes no move**: the first script only
+changes the claim and the prover's state. -/
+theorem scriptRun_done_bind {In Mid Out : OracleBundle}
+    {X X₂ X₃ P Q R' : Type} {p₂ : OracleProtocolSpec} [HasUniformChallenges p₂]
+    (s₁ : X → Choreo .oracle (.base In) Mid P Q X₂ OracleProtocolSpec.done)
+    (s₂ : X₂ → Choreo .oracle (.base Mid) Out Q R' X₃ p₂) (x : X) (d : In.Data) (w : P) :
+    scriptRun (p := p₂) (fun x => (s₁ x).bind s₂) x d w = (do
+      let r₁ ← scriptRun s₁ x d w
+      scriptRun s₂ ((s₁ x).evalClaim d r₁.1).1 ((s₁ x).evalClaim d r₁.1).2 r₁.2) := by
+  unfold scriptRun
+  refine (coreRun_bindPath _ _ _ _ _).trans ?_
+  have h_pre : prefixDraw oracleRoles OracleProtocolSpec.done (fun _ => p₂) (uniformDraw p₂) =
+      uniformDraw OracleProtocolSpec.done :=
+    funext fun c => c.val.elim
+  rw [h_pre]
+  refine bind_congr fun r₁ => ?_
+  exact _root_.bind_pure _
 
 end Interactive.Choreo

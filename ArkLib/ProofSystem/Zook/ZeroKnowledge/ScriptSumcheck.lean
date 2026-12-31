@@ -24,6 +24,7 @@ at the end. `honestRounds`, `foldAll` and `finalClaim` recurse on the first roun
 * `scriptRun_maskRound`, `scriptRun_sumcheckRound`: the honest runs of the two scripts.
 * `honestRounds_snoc`, `foldAll_snoc`, `finalClaim_snoc`: one more round at the end.
 * `roundsRun_sumcheckRound`: the honest run of the first `n` sumcheck rounds.
+* `roundsClaim_sumcheckRound`: the claim after the first `n` rounds on the honest transcripts.
 
 ## Correspondence with [CFW26]
 
@@ -200,6 +201,54 @@ def roundTranscripts (m : Fin dₘ → M) (sl : ⟨M{2 ^ k * ℓ}|(St)) (slₐ :
     (st : St) (ε : Ch) (w : FoldedWitness R ℓ a dₘ dₛ r) (n : ℕ) (γ : Fin n → Ch) :
     (i : Fin n) → OracleTranscript (roundProtocolSpec M Ch dₛ) :=
   fun i ↦ ⟨honestRounds m sl slₐ st ε n (Fin.elim0 : Fin 0 → Ch) w γ i, ⟨γ i, PUnit.unit⟩⟩
+
+omit [DecidableEq M] [SampleableType Ch] in
+/-- The honest round polynomials of `n + 1` rounds from the start. -/
+theorem honestRounds_snoc_zero (m : Fin dₘ → M) (sl : ⟨M{2 ^ k * ℓ}|(St))
+    (slₐ : ⟨M{2 ^ k * a}|(St)) (st : St) (ε : Ch) (w : FoldedWitness R ℓ a dₘ dₛ r) (n : ℕ)
+    (γ : Fin n → Ch) (g : Ch) :
+    honestRounds m sl slₐ st ε (n + 1) (Fin.elim0 : Fin 0 → Ch) w (Fin.snoc γ g) =
+      Fin.snoc (honestRounds m sl slₐ st ε n (Fin.elim0 : Fin 0 → Ch) w γ)
+        (honestRoundPoly m sl slₐ st (ε : R) (fun i ↦ (γ i : R)) (foldAll n w γ)) := by
+  rw [honestRounds_snoc m sl slₐ st ε n 0 n (Nat.zero_add n).symm]
+  have h_pre := append_elim0_cast γ
+  rw [show (fun i : Fin n ↦ ((Fin.append (Fin.elim0 : Fin 0 → Ch) γ
+      (Fin.cast (Nat.zero_add n).symm i) : Ch) : R)) = fun i ↦ (γ i : R) from
+    funext fun i ↦ congrArg Subtype.val (congrFun h_pre i)]
+
+omit [SampleableType Ch] in
+/-- The claim after the first `n` sumcheck rounds, on the transcripts of the honest prover. -/
+theorem roundsClaim_sumcheckRound (m : Fin dₘ → M) (sl : ⟨M{2 ^ k * ℓ}|(St))
+    (slₐ : ⟨M{2 ^ k * a}|(St)) (μ : M) (st : St) (ε : Ch)
+    (y : InterleavedWord ι «Σ» (k + 0)) (w : FoldedWitness R ℓ a dₘ dₛ r) :
+    ∀ (n : ℕ) (γ : Fin n → Ch),
+    roundsClaim (m := .oracle) (T := fun j ↦ RoundStatement M St Ch j)
+        (B := fun _ ↦ (interleavedSlot ι «Σ» (k + 0)).bundle)
+        (W := fun _ ↦ FoldedWitness R ℓ a dₘ dₛ r) (p := fun _ ↦ roundProtocolSpec M Ch dₛ) n
+        (fun j x ↦ sumcheckRound m sl slₐ j x) ((μ, st, ε), Fin.elim0) y
+        (roundTranscripts m sl slₐ st ε w n γ) =
+      (((finalClaim n μ (fun i ↦ (γ i : R))
+        (honestRounds m sl slₐ st ε n (Fin.elim0 : Fin 0 → Ch) w γ), st, ε), γ), y)
+  | 0, γ => by
+      rw [Subsingleton.elim γ Fin.elim0]
+      rfl
+  | n + 1, γ => by
+      rw [← Fin.snoc_init_self γ]
+      have h_tr : (fun i : Fin n ↦ roundTranscripts m sl slₐ st ε w (n + 1)
+          (Fin.snoc (Fin.init γ) (γ (Fin.last n))) i.castSucc) =
+          roundTranscripts m sl slₐ st ε w n (Fin.init γ) := by
+        funext i
+        simp only [roundTranscripts, honestRounds_snoc_zero, Fin.snoc_castSucc]
+      have ih := roundsClaim_sumcheckRound m sl slₐ μ st ε y w n (Fin.init γ)
+      simp only [roundsClaim]
+      rw [h_tr]
+      refine (congrArg (fun cl : RoundStatement M St Ch n × InterleavedWord ι «Σ» (k + 0) ↦
+        (sumcheckRound (ι := ι) («Σ» := «Σ») (R := R) (ℓ := ℓ) (a := a) (dₘ := dₘ) (r := r) m sl
+          slₐ n cl.1).evalClaim cl.2 (roundTranscripts m sl slₐ st ε w (n + 1)
+            (Fin.snoc (Fin.init γ) (γ (Fin.last n))) (Fin.last n))) ih).trans ?_
+      simp only [roundTranscripts, honestRounds_snoc_zero, Fin.snoc_last, coe_snoc_challenge,
+        finalClaim_snoc]
+      rfl
 
 /-- **The honest run of the first `n` sumcheck rounds**: uniform challenges, the honest round
 polynomials, the claim after the rounds and the folded state. -/

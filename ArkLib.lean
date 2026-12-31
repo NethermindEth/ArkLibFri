@@ -1619,6 +1619,7 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptBase
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptCodeSwitch
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptExecution
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptRun
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptStage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptSumcheck
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Stage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Sumcheck
