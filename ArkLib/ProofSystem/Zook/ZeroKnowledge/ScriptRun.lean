@@ -36,6 +36,8 @@ The file is generic: it does not mention ZOOK. It is here until its place in
   loop inverts `repeatJoin`.
 * `Choreo.evalClaim_bind`, `Choreo.evalClaim_repeatUp`: the claim of a composition and of a loop
   on a joined transcript.
+* `Choreo.roundsRun_eq_map_roundsClaim`: the rounds of a loop return the claim of their
+  transcripts.
 * `Choreo.scriptRun_done_bind`: the honest run of a composition whose first script makes no
   move.
 * `Choreo.childDraw_uniformDraw_message` and its companions: the uniform draws below a move.
@@ -389,6 +391,24 @@ theorem evalClaim_repeatUp : (n : ℕ) → {q : m.Tree} →
       simp only [repeatUp, repeatJoin, roundsClaim]
       refine ih.trans ?_
       exact evalClaim_bind _ _ _ _ _
+
+/-- The statement and the oracle data after the rounds of a loop are the claim of the transcripts
+of the rounds. -/
+theorem roundsRun_eq_map_roundsClaim : (n : ℕ) →
+    (body : (i : Fin n) → T i →
+      Choreo m (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i)) →
+    (draws : (i : Fin n) → ModeDraw m (p i)) → (x : T 0) → (d : (B 0).Data) → (w : W 0) →
+    roundsRun n body draws x d w =
+      (fun s ↦ (s.1, (roundsClaim n body x d s.1).1, (roundsClaim n body x d s.1).2, s.2.2.2)) <$>
+        roundsRun n body draws x d w
+  | 0, _, _, _, _, _ => by simp [roundsRun, roundsClaim]
+  | n + 1, body, draws, x, d, w => by
+      have ih := roundsRun_eq_map_roundsClaim n (fun i ↦ body i.castSucc)
+        (fun i ↦ draws i.castSucc) x d w
+      simp only [roundsRun]
+      rw [ih]
+      simp only [bind_map_left, roundsClaim, _root_.map_bind, LawfulApplicative.map_pure,
+        Fin.snoc_castSucc, Fin.snoc_last]
 
 end Claim
 

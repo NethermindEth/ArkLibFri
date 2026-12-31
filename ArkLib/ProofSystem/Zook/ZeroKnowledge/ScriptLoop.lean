@@ -19,7 +19,7 @@ fresh inputs, and each round has fresh output and maps valid inputs to valid out
 the observed run of the loop, with the sum of the errors (`repeatUp_hvzk`). The observation of the
 loop is `loopObservation` and its simulator is `loopSimulator`. The proof is an induction on the
 number of rounds that generalises the tail, as `Choreo.repeatUp` recurses: the last round joins
-the tail by `HVZKOn.comp_of_fresh_run`.
+the tail by `HVZKOn.comp_of_hasFreshOutput`.
 
 ## Main definitions
 
@@ -140,8 +140,6 @@ theorem repeatUp_hvzk
       (X (i + 1)) (p i))
     (obs : ∀ i, Observation (X i) (ι i) (A i) (p i) (V i) (b i) (ι (i + 1)) (A (i + 1)))
     (enc : ∀ i, Msg i × Rn i → ι i → A i) (valid : ∀ i, X i → Msg i → Prop)
-    (pre : ∀ i, X i → (ι i → A i) → Msg i × Rn i →
-      ProbComp (V i × (Fin (b i) → ι i) × X (i + 1) × Msg (i + 1)))
     (simS : ∀ (i : ℕ) (S' O' : Type), UniformQuery (X (i + 1)) (ι (i + 1)) (A (i + 1)) (nq (i + 1))
       S' O' → UniformQuery (X i) (ι i) (A i) (nq i) (Ts i S' O')
         (V i × ((Fin (nq (i + 1)) → ι (i + 1)) × (Fin (nq (i + 1)) → A (i + 1))) × O'))
@@ -157,10 +155,11 @@ theorem repeatUp_hvzk
         (f : Msg i), valid i x f →
         HVZKOn (scriptExecution (body i) (obs i) fun _ u ↦ u) D' (simS i S' O' D') (selS i) x
           (freshInput (enc i) f) (ζ i)) →
-      (∀ i < n, ∀ x y w, (scriptExecution (body i) (obs i) fun _ u ↦ u).run x y w =ᵈ
-        (Execution.fresh (pre i) (enc (i + 1))).run x y w) →
-      (∀ i < n, ∀ x f, valid i x f → ∀ rnd, ∀ a ∈ support (pre i x (enc i (f, rnd)) (f, rnd)),
-        valid (i + 1) a.2.2.1 a.2.2.2) →
+      (∀ i < n, ∀ x,
+        (scriptExecution (body i) (obs i) fun _ u ↦ u).HasFreshOutput (enc (i + 1)) x) →
+      (∀ i < n, ∀ x f, valid i x f → ∀ rnd,
+        ∀ e ∈ support ((scriptExecution (body i) (obs i) fun _ u ↦ u).run x (enc i (f, rnd))
+          (f, rnd)), valid (i + 1) e.stmt e.wit.1) →
       (∀ i < n, ∀ x y tr, ((body i x).evalClaim y tr).2 = fun j ↦ (obs i x y tr).2.2 j) →
       (∀ x f, valid n x f →
         HVZKOn (scriptExecution tail obsT ansT) D simT selT x (freshInput (enc n) f) ζt) →
@@ -178,9 +177,9 @@ theorem repeatUp_hvzk
       intro x f h_x
       rw [scriptExecution_bind (body n) tail (obs n) (fun _ u ↦ u) obsT ansT
         (h_claim n (Nat.lt_succ_self n))]
-      exact HVZKOn.comp_of_fresh_run (h_zk n (Nat.lt_succ_self n) _ _ simT x f h_x)
+      exact HVZKOn.comp_of_hasFreshOutput (h_zk n (Nat.lt_succ_self n) _ _ simT x f h_x)
         (h_run n (Nat.lt_succ_self n) x) rfl (h_valid n (Nat.lt_succ_self n) x f h_x) h_tail
-    exact repeatUp_hvzk body obs enc valid pre simS selS ζ ansT D n
+    exact repeatUp_hvzk body obs enc valid simS selS ζ ansT D n
       (fun x ↦ (body n x).bind tail) ((obs n).comp (body n) obsT) (ζ n + ζt) _ (selS n)
       (fun i h_i ↦ h_zk i (Nat.lt_succ_of_lt h_i)) (fun i h_i ↦ h_run i (Nat.lt_succ_of_lt h_i))
       (fun i h_i ↦ h_valid i (Nat.lt_succ_of_lt h_i))

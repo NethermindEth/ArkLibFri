@@ -1613,7 +1613,6 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Honest
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Interleave
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.MaskTranscript
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Masking
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Protocol
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptBase
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptCodeSwitch
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptExecution
@@ -1622,9 +1621,10 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptProtocol
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptRun
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptStage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptSumcheck
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptSumcheckZK
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptView
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Stage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Sumcheck
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.SumcheckClaim
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.VerifierCompose
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.VerifierView
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View

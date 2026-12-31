@@ -9,7 +9,7 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.MaskTranscript
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Interleave
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Masking
 
-/-! # ZOOK: zero knowledge of the sumcheck
+/-! # ZOOK: the simulator of the sumcheck
 
 Lemma 6.5 of [CFW26]: the zero-knowledge sumcheck of Construction 6.4 is honest-verifier
 zero-knowledge on fresh inputs, with error `2^k ζ_C`, for a simulator that makes as many uniform
@@ -21,12 +21,16 @@ samples a mask of its own and uses a consistent part `base` that it computes fro
 By Lemma 6.2 the two transcripts have the same distribution, which is uniform over the consistent
 transcripts in [CFW26].
 
-The masking degree is `dₛ = d + 2`. The execution draws all the challenges at the start.
+This file has the simulator and the distance between the honest view, as a probabilistic
+computation, and the simulated view (`sumcheckView_tvDist_le`). The statement for the honest run
+of the script is `sumcheckSwitch_hvzk` in `ZeroKnowledge/ScriptSumcheckZK.lean`.
+
+The masking degree is `dₛ = d + 2`.
 
 ## Correspondence with [CFW26]
 
-* `maskedEnc`, `sumcheckExecution`: Construction 6.4.
-* `sumcheckSimulator`, `sumcheckExecution_hvzk`: Lemma 6.5.
+* `maskedEnc`: the encoding of the input oracle of Construction 6.4.
+* `sumcheckSimulator`, `sumcheckView_tvDist_le`: Lemma 6.5.
 
 ## References
 
@@ -117,28 +121,6 @@ def maskView (m : Fin dₘ → M) (σ : Mask R k dₘ (d + 2)) (ε : Ch) (γ : F
 
 variable [SampleableType Ch] [SampleableType ι]
 
-/-- The honest execution of the sumcheck. The round polynomials are those of the mask polynomial
-plus `claim`, the round polynomials of the claim on the message. The verifier makes no query; a
-query to the output oracle reads the input oracle at the same position. The output statement, the
-output witness and the output oracle are parameters. -/
-def sumcheckExecution (m : Fin dₘ → M)
-    (claim : X → (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) → Ch → (Fin k → Ch) →
-      Fin k → UniPoly M (d + 2))
-    (stmtOut : X → SumcheckView M Ch k d → X')
-    (witOut : X → (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) × (Mask R k dₘ (d + 2) × Rows R k r) →
-      SumcheckView M Ch k d → W')
-    (ans : X' → (BHypercube k → «Σ») → A') :
-    Execution X ι (BHypercube k → «Σ»)
-      ((Fin (2 ^ k * ℓ + 2 ^ k * a) → R) × (Mask R k dₘ (d + 2) × Rows R k r))
-      (SumcheckView M Ch k d) 0 X' W' ι (BHypercube k → «Σ») A' where
-  run x y w := do
-    let ε ← $ᵗ Ch
-    let γ ← $ᵗ (Fin k → Ch)
-    pure ⟨maskView m w.2.1 ε γ (claim x w.1 ε γ), Fin.elim0,
-      stmtOut x (maskView m w.2.1 ε γ (claim x w.1 ε γ)),
-      witOut x w (maskView m w.2.1 ε γ (claim x w.1 ε γ)), y⟩
-  ans := ans
-
 /-- The simulator of the sumcheck. It samples the challenges and a mask, and sends the transcript of
 the mask polynomial plus `base`, round polynomials of the claim that it computes from the statement.
 It forwards the queries of the distinguisher to the input oracle. -/
@@ -172,39 +154,6 @@ def sumcheckTail (stmtOut : X → SumcheckView M Ch k d → X')
   pure ((c.2.1.1, ε, γ, c.2.1.2), (Fin.elim0, Fin.elim0), (c.1, c.2.2), o)
 
 variable [SampleableType R] [SampleableType (Rows R k r)]
-
-omit [AddCommGroup «Σ»] [Module Rᵐᵒᵖ «Σ»] in
-/-- The extended view of the sumcheck on a fresh input: the challenges, then the queries, the
-transcript and the answers, then the distinguisher. -/
-theorem sumcheckExecution_extView_fresh (m : Fin dₘ → M)
-    (Enc_C : MessageWithRandomness R ℓ a (p dₘ (d + 2)) r → ι → «Σ»)
-    (claim : X → (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) → Ch → (Fin k → Ch) →
-      Fin k → UniPoly M (d + 2))
-    (stmtOut : X → SumcheckView M Ch k d → X')
-    (witOut : X → (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) × (Mask R k dₘ (d + 2) × Rows R k r) →
-      SumcheckView M Ch k d → W')
-    (ans : X' → (BHypercube k → «Σ») → A') (D : UniformQuery X' ι A' t S O) (x : X)
-    (f : Fin (2 ^ k * ℓ + 2 ^ k * a) → R) :
-    (freshInput (maskedEnc Enc_C) f >>= fun yw ↦
-      (sumcheckExecution m claim stmtOut witOut ans).extView D x yw.1 yw.2) =ᵈ (do
-        let ε ← $ᵗ Ch
-        let γ ← $ᵗ (Fin k → Ch)
-        (do
-          let Q ← $ᵗ (Fin t → ι)
-          let rnd ← $ᵗ (Mask R k dₘ (d + 2) × Rows R k r)
-          pure (Q, ((maskView m rnd.1 ε γ (claim x f ε γ)).1,
-            (maskView m rnd.1 ε γ (claim x f ε γ)).2.2.2),
-            fun i ↦ maskedEnc Enc_C (f, rnd) (Q i))) >>= sumcheckTail stmtOut ans D x ε γ) := by
-  simp only [freshInput, Execution.extView, sumcheckExecution, sumcheckTail, bind_assoc,
-    pure_bind]
-  refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun ε ↦ ?_)
-  refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun γ ↦ ?_)
-  refine (EvalDistEq.bind_right _ fun rnd ↦ EvalDistEq.bind_bind_swap _ _ _).trans ?_
-  refine (EvalDistEq.bind_bind_swap _ _ _).trans ?_
-  refine EvalDistEq.bind_right _ fun Q ↦ EvalDistEq.bind_right _ fun rnd ↦
-    EvalDistEq.bind_right _ fun s ↦ EvalDistEq.bind_right _ fun o ↦ ?_
-  rw [Subsingleton.elim (fun i : Fin 0 ↦ maskedEnc Enc_C (f, rnd) (Fin.elim0 i)) Fin.elim0]
-  exact EvalDistEq.rfl
 
 omit [AddCommGroup «Σ»] [Module Rᵐᵒᵖ «Σ»] in
 /-- The simulated view of the sumcheck on a fresh input, in the same form. The mask of the
@@ -379,12 +328,13 @@ theorem sumcheck_transcript_tvDist_le (m : Fin dₘ → M)
     maskedEnc_eq Enc_C f σ seed Q
   simpa only [encAnswers, simAnswers, h_eq] using h_rows
 
-/-- **Zero knowledge of the sumcheck.** Let `m` generate `M`, let the challenges be central, and let
+/-- **The views of the sumcheck.** Let `m` generate `M`, let the challenges be central, and let
 `Enc_C` be zero-knowledge with `p` spare coordinates and error `ζ`. On a fresh input, and for every
-distinguisher that makes `t` uniform queries, the simulated view is at distance at most `2^k ζ` from
-the extended view. The round polynomials `claim` of the honest prover and `base` of the simulator
-must be consistent with the same claim. -/
-theorem sumcheckExecution_hvzk (m : Fin dₘ → M)
+distinguisher that makes `t` uniform queries, the simulated view is at distance at most `2^k ζ`
+from the honest view: the transcript of the mask polynomial plus `claim`, and the queries of the
+distinguisher answered by the input word. The round polynomials `claim` of the honest prover and
+`base` of the simulator must be consistent with the same claim. -/
+theorem sumcheckView_tvDist_le (m : Fin dₘ → M)
     {simC : (Fin t → ι) → ProbComp (Fin t → «Σ»)} {ζ : ℝ}
     (h_m : ∀ θ : M, ∃ c : Fin dₘ → R, ∑ u, m u <• c u = θ)
     (h_Ch : ∀ (c : Ch) (y : R), Commute (c : R) y)
@@ -394,19 +344,51 @@ theorem sumcheckExecution_hvzk (m : Fin dₘ → M)
       Fin k → UniPoly M (d + 2))
     (base : X → Ch → (Fin k → Ch) → Fin k → UniPoly M (d + 2))
     (stmtOut : X → SumcheckView M Ch k d → X')
-    (witOut : X → (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) × (Mask R k dₘ (d + 2) × Rows R k r) →
-      SumcheckView M Ch k d → W')
     (ans : X' → (BHypercube k → «Σ») → A') (D : UniformQuery X' ι A' t S O) (x : X)
     (f : Fin (2 ^ k * ℓ + 2 ^ k * a) → R)
     (h_cons : ∀ (ε : Ch) (γ : Fin k → Ch), ∃ μc : M,
       Consistent k (fun i ↦ (γ i : R)) μc (claim x f ε γ) ∧
         Consistent k (fun i ↦ (γ i : R)) μc (base x ε γ)) :
-    HVZKOn (sumcheckExecution m claim stmtOut witOut ans) D
-      (sumcheckSimulator m base stmtOut ans D) Fin.elim0 x
-      (freshInput (maskedEnc Enc_C) f) (2 ^ k * ζ) := by
-  unfold HVZKOn
-  rw [discreteTVDist.congr_evalDistEq
-    (sumcheckExecution_extView_fresh m Enc_C claim stmtOut witOut ans D x f)
+    discreteTVDist (do
+        let rnd ← $ᵗ (Mask R k dₘ (d + 2) × Rows R k r)
+        let ε ← $ᵗ Ch
+        let γ ← $ᵗ (Fin k → Ch)
+        let s ← D.init (stmtOut x (maskView m rnd.1 ε γ (claim x f ε γ)))
+        let Q ← $ᵗ (Fin t → ι)
+        let o ← D.decide s Q fun i ↦ ans (stmtOut x (maskView m rnd.1 ε γ (claim x f ε γ)))
+          (maskedEnc Enc_C (f, rnd) (Q i))
+        pure ((maskView m rnd.1 ε γ (claim x f ε γ), (Fin.elim0, Fin.elim0),
+          (Q, fun i ↦ maskedEnc Enc_C (f, rnd) (Q i)), o) :
+            ExtView (SumcheckView M Ch k d) ι (BHypercube k → «Σ») 0 ι (BHypercube k → «Σ») t O))
+      (freshInput (maskedEnc Enc_C) f >>= fun yw ↦
+        (sumcheckSimulator m base stmtOut ans D).simView (V := SumcheckView M Ch k d)
+          (b := 0) Fin.elim0 x yw.1) ≤ 2 ^ k * ζ := by
+  have h_real : (do
+      let rnd ← $ᵗ (Mask R k dₘ (d + 2) × Rows R k r)
+      let ε ← $ᵗ Ch
+      let γ ← $ᵗ (Fin k → Ch)
+      let s ← D.init (stmtOut x (maskView m rnd.1 ε γ (claim x f ε γ)))
+      let Q ← $ᵗ (Fin t → ι)
+      let o ← D.decide s Q fun i ↦ ans (stmtOut x (maskView m rnd.1 ε γ (claim x f ε γ)))
+        (maskedEnc Enc_C (f, rnd) (Q i))
+      pure ((maskView m rnd.1 ε γ (claim x f ε γ), (Fin.elim0, Fin.elim0),
+        (Q, fun i ↦ maskedEnc Enc_C (f, rnd) (Q i)), o) :
+          ExtView (SumcheckView M Ch k d) ι (BHypercube k → «Σ») 0 ι (BHypercube k → «Σ») t O)) =ᵈ
+      (do
+        let ε ← $ᵗ Ch
+        let γ ← $ᵗ (Fin k → Ch)
+        (do
+          let Q ← $ᵗ (Fin t → ι)
+          let rnd ← $ᵗ (Mask R k dₘ (d + 2) × Rows R k r)
+          pure (Q, ((maskView m rnd.1 ε γ (claim x f ε γ)).1,
+            (maskView m rnd.1 ε γ (claim x f ε γ)).2.2.2),
+            fun i ↦ maskedEnc Enc_C (f, rnd) (Q i))) >>= sumcheckTail stmtOut ans D x ε γ) := by
+    simp only [sumcheckTail, bind_assoc, pure_bind]
+    refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun ε ↦ ?_)
+    refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun γ ↦ ?_)
+    refine (EvalDistEq.bind_right _ fun rnd ↦ EvalDistEq.bind_bind_swap _ _ _).trans ?_
+    exact EvalDistEq.bind_bind_swap _ _ _
+  rw [discreteTVDist.congr_evalDistEq h_real
     (sumcheckSimulator_simView_fresh m Enc_C base stmtOut ans D x f)]
   refine discreteTVDist.bind_bind_le_of_support _ _ _ _ fun ε _ ↦ ?_
   refine discreteTVDist.bind_bind_le_of_support _ _ _ _ fun γ _ ↦ ?_

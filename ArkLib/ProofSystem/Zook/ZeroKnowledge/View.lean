@@ -18,8 +18,8 @@ An `Execution` is the honest run of an oracle reduction as a probabilistic compu
 what the verifier sees, the verifier's queries to the input oracle, the output statement and
 witness, and the data `under` from which each symbol of the output oracle is computed. A query to
 the output oracle at `q` reads `under q`, so the extended view records `under` at the queried
-positions. An `Execution` is written down for each reduction: it is not derived from the `Choreo`
-script of the reduction.
+positions. The execution of a `Choreo` script is `scriptExecution`, in
+`ZeroKnowledge/ScriptExecution.lean`.
 
 In a composition, the queries of the second verifier to the intermediate oracle are part of the
 view (`CompView`), with the data under them. When the intermediate oracle is computed from the
@@ -40,8 +40,8 @@ up to a bound.
 * `Execution.comp`: Construction 4.8.
 * `UniformQuery.comp`, `HVZKOn.comp`: Theorem 4.7.
 * `freshInput`: Definition 4.2.
-* `Execution.fresh`: Definition 4.5.
-* `Execution.comp_fresh`, `HVZKOn.comp_fresh`: Theorem 4.7.
+* `Execution.fresh`, `Execution.HasFreshOutput`: Definition 4.5.
+* `Execution.comp_fresh`, `Execution.HasFreshOutput.comp`, `HVZKOn.comp_fresh`: Theorem 4.7.
 
 ## References
 
@@ -368,5 +368,46 @@ theorem HVZKOn.comp_fresh
     simpa only [map_bind, h] using h'
 
 end FreshComposition
+
+section FreshOutput
+
+variable {X₂ W₂ ι₂ U₁ A₂ V₁ V₂ X₃ Msg₃ Rn ι₃ A₃ : Type} {b₁ b₂ : ℕ} [SampleableType Rn]
+
+/-- The run of an execution without the randomness of its output witness. -/
+def Execution.forgetRand (E : Execution X ι A W V b X₃ (Msg₃ × Rn) ι₃ A₃ A₃) :
+    X → (ι → A) → W → ProbComp (V × (Fin b → ι) × X₃ × Msg₃) :=
+  fun x y w ↦ (fun e ↦ (e.view, e.queries, e.stmt, e.wit.1)) <$> E.run x y w
+
+/-- An execution has fresh output on the statement `x`: its output word is `enc` of the output
+message under randomness that is uniform and independent of the rest of the run. The run has the
+distribution of the run in which this randomness is drawn again at the end. -/
+def Execution.HasFreshOutput (E : Execution X ι A W V b X₃ (Msg₃ × Rn) ι₃ A₃ A₃)
+    (enc : Msg₃ × Rn → ι₃ → A₃) (x : X) : Prop :=
+  ∀ y w, E.run x y w =ᵈ (Execution.fresh E.forgetRand enc).run x y w
+
+/-- Fresh output depends on an execution only through its runs. -/
+theorem Execution.HasFreshOutput.of_run_eq
+    {E E' : Execution X ι A W V b X₃ (Msg₃ × Rn) ι₃ A₃ A₃} {enc : Msg₃ × Rn → ι₃ → A₃} {x : X}
+    (h_run : ∀ y w, E'.run x y w = E.run x y w) (h : E.HasFreshOutput enc x) :
+    E'.HasFreshOutput enc x := by
+  intro y w
+  have h' := h y w
+  simp only [Execution.fresh, Execution.forgetRand, h_run] at h' ⊢
+  exact h'
+
+/-- A composition whose second reduction has fresh output has fresh output. -/
+theorem Execution.HasFreshOutput.comp
+    (E₁ : Execution X ι A W V₁ b₁ X₂ W₂ ι₂ U₁ A₂)
+    {E₂ : Execution X₂ ι₂ A₂ W₂ V₂ b₂ X₃ (Msg₃ × Rn) ι₃ A₃ A₃} {enc : Msg₃ × Rn → ι₃ → A₃}
+    (h : ∀ x₂, E₂.HasFreshOutput enc x₂) (x : X) : (E₁.comp E₂).HasFreshOutput enc x := by
+  intro y w
+  simp only [Execution.comp, Execution.fresh, Execution.forgetRand, bind_assoc, pure_bind,
+    map_bind, map_pure]
+  refine EvalDistEq.bind_right _ fun e₁ ↦ ?_
+  refine ((h e₁.stmt _ e₁.wit).bind_left _).trans ?_
+  simp only [Execution.fresh, Execution.forgetRand, bind_assoc, pure_bind, bind_map_left]
+  exact EvalDistEq.rfl
+
+end FreshOutput
 
 end Zook

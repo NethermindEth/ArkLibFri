@@ -6,27 +6,24 @@ Authors: Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Honest
-public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Stage
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Sumcheck
 
-/-! # ZOOK: the closed form of the honest run of a stage
+/-! # ZOOK: the honest sumcheck in terms of the verifier's view
 
-`stagePre` is a probabilistic computation that restates the honest run of the script `stage` up to
-the randomness of the next encoding: the sumcheck with the transcript of the honest prover, then
-the code switch on its output. The round polynomials are `honestRounds`, the output witness is the
-folded state `foldAll`, and the output oracle is the fold of the input oracle. `stagePre_valid` is
-completeness of this run: it maps a true claim to a true claim.
+The output of the honest zero-knowledge sumcheck as functions of the view of the verifier: the
+output statement `sumcheckStmt`, the prover's output witness `sumcheckWit` and the symbols
+`sumcheckAns` of the output word. The simulator of the sumcheck computes the output statement and
+answers queries to the output word with them. `sumcheckClaim` is the part of the honest transcript
+that does not depend on the mask.
 
-`stagePre` is not derived from the script. `stage_run_evalDistEq` in
-`ZeroKnowledge/ScriptStage.lean` shows that the observed run of the script has its distribution,
-and the zero-knowledge theorem `zook_hvzk` of `ZeroKnowledge/ScriptProtocol.lean` is stated for
-the script. The witness of `stagePre` holds the randomness as a mask and the seeds of the rows,
-and the witness of a script holds it as one vector; `maskSeed` is the bijection.
+`sumcheck_exact` is completeness in these terms: on a true claim, the output is a true claim on a
+word of `C^{+p}`. `sumcheckSwitch_run_evalDistEq` in `ZeroKnowledge/ScriptSumcheckZK.lean` shows
+that the honest run of the script has this output.
 
 ## Correspondence with [CFW26]
 
 * `sumcheckClaim`: the tuple `u` in the proof of Lemma 6.5.
 * `sumcheck_exact`: Construction 6.4.
-* `stagePre`, `stagePre_valid`: Theorem 9.12.
 * `IsZKEncoding.masked`: Claims 3.24 and 3.26.
 
 ## References
@@ -151,70 +148,6 @@ theorem sumcheckClaim_consistent
   rwa [sum_U, maskCols_zero, maskTotal_zero, zero_add] at h
 
 end Stage
-
-section StagePre
-
-variable {R M ι St Dood Dze N : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M]
-  {K ℓ a r dₘ d w rood t tood : ℕ} {Ch : Set R}
-  [SampleableType Ch] [SampleableType R] [SampleableType ι] [SampleableType Dood]
-  [SampleableType Dze]
-
-/-- The honest execution of a stage of ZOOK up to the randomness of the next encoding: the sumcheck
-with the transcript of the honest prover, then the code switch on its output. -/
-def stagePre (m : Fin dₘ → M) (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St))
-    (toMsg : (Fin (ℓ + a + p dₘ (d + 2) + r + rood) → R) → N)
-    (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + a + p dₘ (d + 2) + r + rood)) M)
-    (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
-    (x : M × St) (y : ι → BHypercube K → Fin w → M)
-    (wit : (Fin (2 ^ K * ℓ + 2 ^ K * a) → R) × (Mask R K dₘ (d + 2) × Rows R K r)) :
-    ProbComp (CompView (SumcheckView M Ch K d) ι (BHypercube K → Fin w → M)
-        (SwitchView M Dood Dze tood) t × (Fin 0 → ι) ×
-      (M × StageState M St R Ch ι Dood Dze K dₘ t tood w) × N) := do
-  let e₁ ← (sumcheckExecution m (sumcheckClaim m sl slₐ) (sumcheckStmt m) (fun _ ↦ sumcheckWit)
-    sumcheckAns).run x y wit
-  let a ← switchPre toMsg zeood ze e₁.stmt (fun q ↦ sumcheckAns e₁.stmt (e₁.under q)) e₁.wit
-  pure ((e₁.view, (a.2.1, fun i ↦ e₁.under (a.2.1 i)), a.1), e₁.queries, a.2.2.1, a.2.2.2)
-
-/-- A stage with the transcript of the honest prover has fresh output. -/
-theorem stageExecution_eq_fresh_stagePre {ι' «Σ'» Rn : Type} [SampleableType Rn]
-    (m : Fin dₘ → M) (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St))
-    (enc : N × Rn → ι' → «Σ'») (toMsg : (Fin (ℓ + a + p dₘ (d + 2) + r + rood) → R) → N)
-    (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + a + p dₘ (d + 2) + r + rood)) M)
-    (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R) :
-    stageExecution (ι := ι) (Ch := Ch) (r := r) m (sumcheckClaim m sl slₐ) (sumcheckStmt m)
-        (fun _ ↦ sumcheckWit) sumcheckAns enc toMsg zeood ze =
-      Execution.fresh (stagePre m sl slₐ toMsg zeood ze) enc :=
-  Execution.comp_fresh _ _ _
-
-/-- **Completeness of a stage.** On a true claim, the honest execution of a stage outputs a true
-claim: the output form at the output message is the output claim. -/
-theorem stagePre_valid
-    (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c) (h_d : 1 ≤ d)
-    (Enc_C : MessageWithRandomness R ℓ a (p dₘ (d + 2)) r →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
-    (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M)
-    {n' : ℕ} (h_dim : ℓ + a + p dₘ (d + 2) + r + rood = n')
-    (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + a + p dₘ (d + 2) + r + rood)) M)
-    (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
-    (h_central_ze : ∀ ρ i (x : R), Commute (ze ρ i 0) x)
-    (x : M × St) (f : Fin (2 ^ K * ℓ + 2 ^ K * a) → R)
-    (rnd : Mask R K dₘ (d + 2) × Rows R K r) (h_x : ⟪slsla sl slₐ x.2 0, f⟫ = x.1) :
-    ∀ out ∈ support (stagePre (Ch := Ch) m sl slₐ
-        (fun (G : Fin (ℓ + a + p dₘ (d + 2) + r + rood) → R) (i : Fin n') ↦
-          G (Fin.cast h_dim.symm i)) zeood ze x (maskedEnc Enc_C (f, rnd)) (f, rnd)),
-      ⟪castForm h_dim.symm (switchForm (sumcheckForm m sl slₐ) (plusEnc Enc_C) zeood ze)
-        out.2.2.1.2 0, out.2.2.2⟫ = out.2.2.1.1 := by
-  intro out h_out
-  obtain ⟨σ, seed⟩ := rnd
-  simp only [stagePre, sumcheckExecution, switchPre, bind_assoc, pure_bind, support_bind,
-    support_pure, Set.mem_iUnion, Set.mem_singleton_iff, exists_prop] at h_out
-  obtain ⟨ε, -, γ, -, ood, -, ρood, -, Q, -, ρ, -, rfl⟩ := h_out
-  obtain ⟨h_y, h_claim⟩ := sumcheck_exact h_central h_d Enc_C sl slₐ m x f σ seed h_x ε γ
-  dsimp only at h_y h_claim ⊢
-  rw [innerProd_castForm h_dim,
-    honest_codeSwitch (plusEnc Enc_C) (sumcheckForm m sl slₐ) zeood ze h_central_ze, h_claim,
-    ← h_y]
-
-end StagePre
 
 section Masked
 

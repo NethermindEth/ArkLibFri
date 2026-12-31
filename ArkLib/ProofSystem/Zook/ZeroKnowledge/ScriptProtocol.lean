@@ -267,8 +267,6 @@ theorem zook_hvzk
     (fun _ ↦ stageObservation)
     (fun i ↦ Function.uncurry (Enc_C_flat' (k := K i) (Enc i)))
     (fun i x f ↦ ⟪zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i x.2 0, f⟫ = x.1)
-    (fun i ↦ stagePreVec (Ch := Ch) m (leftForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i))
-      (rightForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i)) (h_dim i) (zeood i) (ze i))
     (fun i S' O'
         (D' : UniformQuery (M × StageState M (zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i) R
           Ch (ι i) (Dood i) (Dze i) (K i) dₘ (t i) (tood i) w) (ι (i + 1))
@@ -291,11 +289,10 @@ theorem zook_hvzk
       (rightForm (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i)) (Enc (i + 1)) (h_dim i)
       (zeood i) (ze i) (h_ze i h_i) (h_next i h_i) D' x f
       (by rw [slsla_leftForm_rightForm]; exact h_v))
-    (fun i _ x y wit ↦ stage_run_evalDistEq_fresh m _ _ (Enc (i + 1)) (h_dim i) (zeood i) (ze i)
-      x y wit)
-    (fun i h_i x f h_v rnd out h_out ↦ stagePreVec_valid h_central h_d (Enc i) _ _ m (h_dim i)
-      (zeood i) (ze i) (h_central_ze i h_i) x f rnd
-      (by rw [slsla_leftForm_rightForm]; exact h_v) out h_out)
+    (fun i _ x ↦ stage_hasFreshOutput m _ _ (Enc (i + 1)) (h_dim i) (zeood i) (ze i) x)
+    (fun i h_i x f h_v rnd e h_e ↦ stage_valid h_central h_d (Enc i) _ _ m (Enc (i + 1))
+      (h_dim i) (zeood i) (ze i) (h_central_ze i h_i) x f rnd
+      (by rw [slsla_leftForm_rightForm]; exact h_v) e h_e)
     (fun i _ x y tr ↦ evalClaim_stage_snd m _ _ (Enc (i + 1)) (h_dim i) (zeood i) (ze i) x y tr)
     (fun x f h_v ↦ toBase_bind_baseCase_hvzk (Enc N) _ D x f h_v) x f h_x
   have h_err : zookZKError K ζ ζze N =

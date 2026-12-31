@@ -103,6 +103,19 @@ theorem IsZKEncoding.comap [SampleableType Rn] [SampleableType Mk] [SampleableTy
   rw [discreteTVDist.congr_evalDistEq h_real (EvalDistEq.bind_const ($ᵗ Mk) _).symm]
   exact discreteTVDist.bind_bind_le_of_support _ _ _ _ fun m _ ↦ h (v, m)
 
+/-- A zero-knowledge encoding stays zero-knowledge when its randomness is read through a
+bijection. -/
+theorem IsZKEncoding.congr_rand [SampleableType Rn] [SampleableType Rn']
+    {enc : Msg × Rn → ι → A} (h : IsZKEncoding enc t sim ζ) (e : Rn' ≃ Rn) :
+    IsZKEncoding (fun x : Msg × Rn' ↦ enc (x.1, e x.2)) t sim ζ := by
+  intro v
+  refine le_of_eq_of_le (discreteTVDist.congr_evalDistEq ?_ EvalDistEq.rfl) (h v)
+  simp only [encAnswers]
+  refine EvalDistEq.bind_right _ fun Q ↦ ?_
+  refine EvalDistEq.trans ?_ ((SampleableType.map_uniformSample_evalDistEq_of_bijective
+    e.bijective).bind_left _)
+  rw [bind_map_left]
+
 end Transport
 
 end Zook

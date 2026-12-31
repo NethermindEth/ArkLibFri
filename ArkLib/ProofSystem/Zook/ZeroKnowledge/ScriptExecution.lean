@@ -32,10 +32,8 @@ here relates an observation to the query log of the script's verifier.
   observed executions.
 * `HVZKOn.of_run_evalDistEq`: honest-verifier zero knowledge depends on an execution only
   through the distribution of its runs.
-* `HVZKOn.fresh_equiv`: for a reduction with fresh output, it does not depend on how the
-  randomness of the two encodings is represented.
-* `HVZKOn.comp_of_fresh_run`: composition on fresh inputs, when the runs of the first execution
-  have the distribution of a reduction with fresh output that keeps inputs valid.
+* `HVZKOn.comp_of_hasFreshOutput`: composition on fresh inputs, when the first execution has
+  fresh output and keeps inputs valid.
 
 ## References
 
@@ -122,39 +120,6 @@ theorem HVZKOn.of_run_evalDistEq [SampleableType ι₁] [SampleableType ι₂]
 
 end Congr
 
-section Bijection
-
-variable {X ι A Msg Rn Rn' V : Type} {b : ℕ} {X' Msg' Rn₂ Rn₂' ι' A' S O T : Type} {n t : ℕ}
-  [SampleableType ι] [SampleableType ι'] [SampleableType Rn] [SampleableType Rn']
-  [SampleableType Rn₂] [SampleableType Rn₂']
-
-/-- Honest-verifier zero knowledge of a reduction with fresh output, on fresh inputs, does not
-depend on how the randomness of the two encodings is represented. -/
-theorem HVZKOn.fresh_equiv
-    {pre : X → (ι → A) → Msg × Rn → ProbComp (V × (Fin b → ι) × X' × Msg')}
-    {enc : Msg × Rn → ι → A} {enc₂ : Msg' × Rn₂ → ι' → A'}
-    {D : UniformQuery X' ι' A' t S O}
-    {Sim : UniformQuery X ι A n T (V × ((Fin t → ι') × (Fin t → A')) × O)}
-    {sel : Fin b → Fin n} {x : X} {f : Msg} {ζ : ℝ} (e : Rn' ≃ Rn) (e₂ : Rn₂' ≃ Rn₂)
-    (h : HVZKOn (Execution.fresh pre enc₂) D Sim sel x (freshInput enc f) ζ) :
-    HVZKOn (Execution.fresh (fun x y w ↦ pre x y (w.1, e w.2)) fun mr ↦ enc₂ (mr.1, e₂ mr.2)) D
-      Sim sel x (freshInput (fun mr ↦ enc (mr.1, e mr.2)) f) ζ := by
-  unfold HVZKOn at h ⊢
-  have h_e := SampleableType.map_uniformSample_evalDistEq_of_bijective e.bijective
-  have h_e₂ := SampleableType.map_uniformSample_evalDistEq_of_bijective e₂.bijective
-  refine le_of_eq_of_le (discreteTVDist.congr_evalDistEq ?_ ?_) h
-  · simp only [freshInput, Execution.extView, Execution.fresh, bind_assoc, pure_bind]
-    refine EvalDistEq.trans ?_ (h_e.bind_left _)
-    rw [bind_map_left]
-    refine EvalDistEq.bind_right _ fun r ↦ EvalDistEq.bind_right _ fun a ↦ ?_
-    refine EvalDistEq.trans ?_ (h_e₂.bind_left _)
-    rw [bind_map_left]
-  · simp only [freshInput, bind_assoc, pure_bind]
-    refine EvalDistEq.trans ?_ (h_e.bind_left _)
-    rw [bind_map_left]
-
-end Bijection
-
 section FreshComp
 
 variable {X ι A Msg Rn V : Type} {b : ℕ}
@@ -165,33 +130,34 @@ variable {X ι A Msg Rn V : Type} {b : ℕ}
 /-- **Composition of honest-verifier zero knowledge on fresh inputs.** The first execution has
 fresh output and maps the input to valid outputs. The simulator is that of the first execution for
 the distinguisher that runs the simulator of the second. -/
-theorem HVZKOn.comp_of_fresh_run
+theorem HVZKOn.comp_of_hasFreshOutput
     {E₁ : Execution X ι A (Msg × Rn) V b X₂ (Msg₂ × Rn₂) ι₂ A₂ A₂}
     {E₂ : Execution X₂ ι₂ A₂ (Msg₂ × Rn₂) V₂ b₂ X₃ W₃ ι₃ U₂ A₃}
     {enc₁ : Msg × Rn → ι → A} {enc₂ : Msg₂ × Rn₂ → ι₂ → A₂}
     {valid₂ : X₂ → Msg₂ → Prop} {ζ₁ ζ₂ : ℝ}
-    {pre : X → (ι → A) → Msg × Rn → ProbComp (V × (Fin b → ι) × X₂ × Msg₂)}
     {D : UniformQuery X₃ ι₃ A₃ t S O}
     {Sim₂ : UniformQuery X₂ ι₂ A₂ n₂ T₂ (V₂ × ((Fin t → ι₃) × (Fin t → U₂)) × O)}
     {Sim₁ : UniformQuery X ι A n₁ T₁
       (V × ((Fin n₂ → ι₂) × (Fin n₂ → A₂)) × (V₂ × ((Fin t → ι₃) × (Fin t → U₂)) × O))}
     {sel₁ : Fin b → Fin n₁} {sel₂ : Fin b₂ → Fin n₂} {x : X} {f : Msg}
     (h₁ : HVZKOn E₁ Sim₂ Sim₁ sel₁ x (freshInput enc₁ f) ζ₁)
-    (h_run : ∀ y w, E₁.run x y w =ᵈ (Execution.fresh pre enc₂).run x y w)
-    (h_ans : E₁.ans = fun _ u ↦ u)
-    (h_valid : ∀ rnd, ∀ a ∈ support (pre x (enc₁ (f, rnd)) (f, rnd)), valid₂ a.2.2.1 a.2.2.2)
+    (h_fresh : E₁.HasFreshOutput enc₂ x) (h_ans : E₁.ans = fun _ u ↦ u)
+    (h_valid : ∀ rnd, ∀ e ∈ support (E₁.run x (enc₁ (f, rnd)) (f, rnd)), valid₂ e.stmt e.wit.1)
     (h₂ : ∀ x f, valid₂ x f → HVZKOn E₂ D Sim₂ sel₂ x (freshInput enc₂ f) ζ₂) :
     HVZKOn (E₁.comp E₂) D (Sim₁.comp sel₂) sel₁ x (freshInput enc₁ f) (ζ₁ + ζ₂) := by
-  have h_f : HVZKOn (Execution.fresh pre enc₂) Sim₂ Sim₁ sel₁ x (freshInput enc₁ f) ζ₁ :=
-    HVZKOn.of_run_evalDistEq (E := E₁) h_ans.symm (fun y w ↦ (h_run y w).symm) h₁
+  have h_f : HVZKOn (Execution.fresh E₁.forgetRand enc₂) Sim₂ Sim₁ sel₁ x (freshInput enc₁ f)
+      ζ₁ :=
+    HVZKOn.of_run_evalDistEq (E := E₁) h_ans.symm (fun y w ↦ (h_fresh y w).symm) h₁
   have h_c := HVZKOn.comp_fresh (E₂ := E₂) (D := D) (sel₂ := sel₂) h_f fun yw h_yw a h_a ↦ by
     simp only [freshInput, bind_pure_comp, support_map, Set.mem_image] at h_yw
     obtain ⟨rnd, -, rfl⟩ := h_yw
-    exact h₂ _ _ (h_valid rnd a h_a)
-  refine HVZKOn.of_run_evalDistEq (E := (Execution.fresh pre enc₂).comp E₂) rfl
+    simp only [Execution.forgetRand, support_map, Set.mem_image] at h_a
+    obtain ⟨e, h_e, rfl⟩ := h_a
+    exact h₂ _ _ (h_valid rnd e h_e)
+  refine HVZKOn.of_run_evalDistEq (E := (Execution.fresh E₁.forgetRand enc₂).comp E₂) rfl
     (fun y w ↦ ?_) h_c
   simp only [Execution.comp, h_ans]
-  exact (h_run y w).bind_left _
+  exact (h_fresh y w).bind_left _
 
 end FreshComp
 

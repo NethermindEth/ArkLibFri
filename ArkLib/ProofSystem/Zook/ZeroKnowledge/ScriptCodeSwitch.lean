@@ -11,15 +11,21 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.ScriptExecution
 
 /-! # ZOOK: zero knowledge of the code-switch script
 
-Lemma 9.10 of [CFW26] for the honest run of the script `codeSwitch` itself. The observed execution
-`scriptExecution codeSwitch switchObservation` has the distribution of `switchExecution`: the
-script draws the randomness of the new encoding first and `switchExecution` draws it last, and
-nothing else depends on it.
+Lemma 9.10 of [CFW26] for the honest run of the script `codeSwitch`, as it is observed by
+`switchObservation`. The script draws the randomness of the new encoding first. Nothing but the
+new word depends on it, so the code switch has fresh output (`codeSwitch_hasFreshOutput`).
+
+## Main statements
+
+* `scriptRun_codeSwitch`: the honest run of the script.
+* `evalClaim_codeSwitch`: the claim of the script on a transcript.
+* `codeSwitch_hvzk`: the script is honest-verifier zero-knowledge on every input.
+* `codeSwitch_hasFreshOutput`: the script has fresh output.
 
 ## Correspondence with [CFW26]
 
 * `scriptRun_codeSwitch`: the honest run of Construction 9.9.
-* `codeSwitch_hvzk`: Lemma 9.10.
+* `codeSwitch_hvzk`, `codeSwitch_hasFreshOutput`: Lemma 9.10.
 
 ## References
 
@@ -69,31 +75,21 @@ def switchObservation :
       (SwitchView M Dood Dze tood) t ι' «Σ'» :=
   fun _ _ tr ↦ ((tr.2.1, tr.2.2.1, tr.2.2.2.1.2), tr.2.2.2.1.1, tr.1)
 
-omit [SampleableType ι'] in
-/-- The observed execution of the code switch has the distribution of `switchExecution`: the
-randomness of the new encoding is used nowhere else, so it can be drawn last. -/
-theorem codeSwitch_run_evalDistEq
+omit [SampleableType R] [SampleableType ι] [SampleableType ι'] [SampleableType Dood]
+  [SampleableType Dze] in
+/-- The claim of the code switch on a transcript. -/
+theorem evalClaim_codeSwitch [SampleableType R]
     (Enc_C' : Encoding R (ℓ + r + rood) r' ι' «Σ'»)
-    (toMsg : (Fin (ℓ + r + rood) → R) → N) (Enc'' : N × (Fin r' → R) → ι' → «Σ'»)
-    (h_enc : ∀ z, Enc_C' z = Enc'' (toMsg z.1, z.2))
     (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + r + rood)) M)
     (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
-    (x : M × St) (y : ι → Fin w → M) (wit : (Fin ℓ → R) × (Fin r → R)) :
-    (scriptExecution (codeSwitch (ι := ι) (St := St) Enc_C' zeood ze fun z ↦ (toMsg z.1, z.2))
-      switchObservation (fun _ u ↦ u)).run x y wit =ᵈ
-      (switchExecution Enc'' toMsg zeood ze).run x y wit := by
-  obtain ⟨μ, st⟩ := x
-  simp only [scriptExecution, scriptRun_codeSwitch, switchObservation, switchExecution,
-    Execution.fresh, switchPre, SampleableType.uniformSample_prod_eq_bind, bind_assoc, pure_bind,
-    map_bind, map_pure, evalClaim, h_enc]
-  refine EvalDistEq.bind_right _ fun ood ↦ ?_
-  refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun ρood ↦ ?_)
-  refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun Q ↦ ?_)
-  refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun ρ ↦ ?_)
-  refine EvalDistEq.bind_right _ fun rnd ↦ ?_
-  have h_eval := eval_codeSwitch (ι := ι) Enc_C' zeood ze (fun z ↦ (toMsg z.1, z.2)) μ st y
-    (Enc'' (toMsg (switchMessage wit ood), rnd)) ρood (zeood ρood ⋆ᵥ switchMessage wit ood) (Q, ρ)
-  rw [h_eval]
+    (next : (Fin (ℓ + r + rood) → R) × (Fin r' → R) → W')
+    (x : M × St) (y : ι → Fin w → M) (g : ι' → «Σ'») (ρood : Dood) (ys : Fin tood → M)
+    (c : (Fin t → ι) × Dze) :
+    (codeSwitch (ι := ι) Enc_C' zeood ze next x).evalClaim y ⟨g, ⟨ρood, ⟨ys, ⟨c, PUnit.unit⟩⟩⟩⟩ =
+      (((switchClaims x.1 ys (fun i ↦ y (c.1 i)) ᵥ⋆ ze c.2) 0, switchState x.2 ρood c.1 c.2),
+        g) :=
+  congrArg (fun e ↦ (e.2.1, e.2.2)) (eval_codeSwitch (ι := ι) Enc_C' zeood ze next x.1 x.2 y g
+    ρood ys c)
 
 /-- **Zero knowledge of the code switch.** Let the new encoding be zero-knowledge for `t'` queries
 with error `ζ_C'` and let the out-of-domain zero-evader be private with error `ζ_ze`. On every input
@@ -113,9 +109,49 @@ theorem codeSwitch_hvzk {S O : Type}
     (x : M × St) (y : ι → Fin w → M) (wit : (Fin ℓ → R) × (Fin r → R)) :
     HVZKOn (scriptExecution (codeSwitch (ι := ι) (St := St) Enc_C' zeood ze
         fun z ↦ (toMsg z.1, z.2)) switchObservation (fun _ u ↦ u)) D
-      (switchSimulator ze simze simC D) id x (pure (y, wit)) (ζC + ζze) :=
-  HVZKOn.of_run_evalDistEq (E := switchExecution Enc'' toMsg zeood ze) rfl
-    (fun y w ↦ codeSwitch_run_evalDistEq Enc_C' toMsg Enc'' h_enc zeood ze x y w)
-    (switchExecution_hvzk Enc'' toMsg zeood ze h_ze h_C D x y wit)
+      (switchSimulator ze simze simC D) id x (pure (y, wit)) (ζC + ζze) := by
+  obtain ⟨μ, st⟩ := x
+  unfold HVZKOn
+  rw [pure_bind, pure_bind]
+  refine le_of_eq_of_le (discreteTVDist.congr_evalDistEq ?_ EvalDistEq.rfl)
+    (switchView_tvDist_le Enc'' toMsg zeood ze h_ze h_C D (μ, st) y wit)
+  have h_eval (g : ι' → «Σ'») (ρood : Dood) (ys : Fin tood → M) (Q : Fin t → ι) (ρ : Dze) :=
+    eval_codeSwitch (ι := ι) Enc_C' zeood ze (fun z ↦ (toMsg z.1, z.2)) μ st y g ρood ys (Q, ρ)
+  simp only [Execution.extView, scriptExecution, scriptRun_codeSwitch, switchObservation,
+    switchTail, encAnswers, SampleableType.uniformSample_prod_eq_bind, bind_assoc, pure_bind,
+    map_bind, map_pure, evalClaim, h_eval, h_enc]
+  refine EvalDistEq.bind_right _ fun ood ↦ ?_
+  refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun ρood ↦ ?_)
+  refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun Q ↦ ?_)
+  refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun ρ ↦ ?_)
+  refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun d ↦ ?_)
+  exact EvalDistEq.bind_bind_swap _ _ _
+
+omit [SampleableType ι'] in
+/-- **The code switch has fresh output.** The new word is the encoding of the new message under
+randomness that is used nowhere else. -/
+theorem codeSwitch_hasFreshOutput
+    (Enc_C' : Encoding R (ℓ + r + rood) r' ι' «Σ'»)
+    (toMsg : (Fin (ℓ + r + rood) → R) → N) (Enc'' : N × (Fin r' → R) → ι' → «Σ'»)
+    (h_enc : ∀ z, Enc_C' z = Enc'' (toMsg z.1, z.2))
+    (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + r + rood)) M)
+    (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R) (x : M × St) :
+    (scriptExecution (codeSwitch (ι := ι) (St := St) Enc_C' zeood ze fun z ↦ (toMsg z.1, z.2))
+      switchObservation (fun _ u ↦ u)).HasFreshOutput Enc'' x := by
+  obtain ⟨μ, st⟩ := x
+  intro y wit
+  have h_eval (g : ι' → «Σ'») (ρood : Dood) (ys : Fin tood → M) (Q : Fin t → ι) (ρ : Dze) :=
+    eval_codeSwitch (ι := ι) Enc_C' zeood ze (fun z ↦ (toMsg z.1, z.2)) μ st y g ρood ys (Q, ρ)
+  simp only [scriptExecution, Execution.fresh, Execution.forgetRand, scriptRun_codeSwitch,
+    switchObservation, SampleableType.uniformSample_prod_eq_bind, bind_assoc, pure_bind,
+    map_bind, map_pure, evalClaim, h_eval, h_enc]
+  refine EvalDistEq.bind_right _ fun ood ↦ ?_
+  refine EvalDistEq.symm ?_
+  refine (EvalDistEq.bind_right _ fun rnd ↦ EvalDistEq.bind_right _ fun ρood ↦
+    EvalDistEq.bind_right _ fun Q ↦ EvalDistEq.bind_bind_swap _ _ _).trans ?_
+  refine (EvalDistEq.bind_right _ fun rnd ↦ EvalDistEq.bind_right _ fun ρood ↦
+    EvalDistEq.bind_bind_swap _ _ _).trans ?_
+  refine (EvalDistEq.bind_right _ fun rnd ↦ EvalDistEq.bind_bind_swap _ _ _).trans ?_
+  exact EvalDistEq.bind_const _ _
 
 end Zook

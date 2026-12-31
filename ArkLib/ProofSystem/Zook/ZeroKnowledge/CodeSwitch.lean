@@ -8,16 +8,18 @@ module
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitch
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Encoding
 
-/-! # ZOOK: zero knowledge of the code switch
+/-! # ZOOK: the simulator of the code switch
 
 Lemma 9.10 of [CFW26]: the code switch of Construction 9.9 is honest-verifier zero-knowledge on
-every input, with error `ζ_C' + ζ_ze`, and it has fresh output. The simulator makes `t` uniform
-queries to the input oracle.
+every input, with error `ζ_C' + ζ_ze`. The simulator makes `t` uniform queries to the input oracle.
+
+This file has the simulator and the distance between the honest view, as a probabilistic
+computation, and the simulated view (`switchView_tvDist_le`). The statement for the honest run of
+the script `codeSwitch` is `codeSwitch_hvzk` in `ZeroKnowledge/ScriptCodeSwitch.lean`.
 
 ## Correspondence with [CFW26]
 
-* `switchPre`, `switchExecution`: Construction 9.9.
-* `switchSimulator`, `switchExecution_hvzk`: Lemma 9.10.
+* `switchSimulator`, `switchView_tvDist_le`: Lemma 9.10.
 
 ## References
 
@@ -42,33 +44,6 @@ variable (M) in
 out-of-domain answers and the batching randomness. -/
 abbrev SwitchView (Dood Dze : Type) (tood : ℕ) : Type :=
   Dood × (Fin tood → M) × Dze
-
-/-- The code switch up to the randomness of the new encoding: the view, the queried positions, the
-output statement and the message of the new code. The map `toMsg` reads the message `(f, r, r_ood)`
-as a message of the new encoding, so that another reduction can follow. -/
-def switchPre (toMsg : (Fin (ℓ + r + rood) → R) → N)
-    (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + r + rood)) M)
-    (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
-    (x : M × St) (y : ι → Fin w → M) (wit : (Fin ℓ → R) × (Fin r → R)) :
-    ProbComp (SwitchView M Dood Dze tood × (Fin t → ι) ×
-      (M × SwitchState St Dood ι Dze t tood w) × N) := do
-  let ood ← $ᵗ (Fin rood → R)
-  let ρood ← $ᵗ Dood
-  let Q ← $ᵗ (Fin t → ι)
-  let ρ ← $ᵗ Dze
-  pure ((ρood, zeood ρood ⋆ᵥ switchMessage wit ood, ρ), Q,
-    ((switchClaims x.1 (zeood ρood ⋆ᵥ switchMessage wit ood) (fun i ↦ y (Q i)) ᵥ⋆ ze ρ) 0,
-      switchState x.2 ρood Q ρ), toMsg (switchMessage wit ood))
-
-/-- The honest execution of the code switch. It has fresh output: the output oracle is the new word,
-whose randomness is used nowhere else. -/
-def switchExecution
-    (Enc_C' : N × Rn → ι' → «Σ'») (toMsg : (Fin (ℓ + r + rood) → R) → N)
-    (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + r + rood)) M)
-    (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R) :
-    Execution (M × St) ι (Fin w → M) ((Fin ℓ → R) × (Fin r → R)) (SwitchView M Dood Dze tood) t
-      (M × SwitchState St Dood ι Dze t tood w) (N × Rn) ι' «Σ'» «Σ'» :=
-  Execution.fresh (switchPre toMsg zeood ze) Enc_C'
 
 /-- The views of the code switch after the out-of-domain sample `ρood` and its answers `ys`. The
 computation `qa` gives the queries of the distinguisher and their answers. -/
@@ -121,11 +96,12 @@ theorem switchTail_tvDist_le
   refine discreteTVDist.bind_bind_le_of_support _ _ _ _ fun d _ ↦ ?_
   exact discreteTVDist.bind_le _ _ _
 
-/-- **Zero knowledge of the code switch.** Let the new encoding be zero-knowledge for `t'` queries
-with error `ζ_C'` and let the out-of-domain zero-evader be private with error `ζ_ze`. On every input
-and for every distinguisher that makes `t'` uniform queries, the simulated view is at distance at
-most `ζ_C' + ζ_ze` from the extended view. -/
-theorem switchExecution_hvzk
+/-- **The views of the code switch.** Let the new encoding be zero-knowledge for `t'` queries with
+error `ζ_C'` and let the out-of-domain zero-evader be private with error `ζ_ze`. For every input
+and every distinguisher that makes `t'` uniform queries, the simulated view is at distance at most
+`ζ_C' + ζ_ze` from the honest view: the out-of-domain pad and sample, then the rest of the view
+with the answers of the new word under uniform randomness. -/
+theorem switchView_tvDist_le
     (Enc_C' : N × Rn → ι' → «Σ'») (toMsg : (Fin (ℓ + r + rood) → R) → N)
     (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + r + rood)) M)
     (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
@@ -135,27 +111,18 @@ theorem switchExecution_hvzk
     (h_C : IsZKEncoding Enc_C' t' simC ζC)
     (D : UniformQuery (M × SwitchState St Dood ι Dze t tood w) ι' «Σ'» t' S O)
     (x : M × St) (y : ι → Fin w → M) (wit : (Fin ℓ → R) × (Fin r → R)) :
-    HVZKOn (switchExecution Enc_C' toMsg zeood ze) D (switchSimulator ze simze simC D) id x
-      (pure (y, wit)) (ζC + ζze) := by
-  unfold HVZKOn
-  rw [pure_bind, pure_bind]
-  have h_real : (switchExecution Enc_C' toMsg zeood ze).extView D x y wit =ᵈ (do
-      let ood ← $ᵗ (Fin rood → R)
-      let ρood ← $ᵗ Dood
-      switchTail ze D x y ρood (zeood ρood ⋆ᵥ switchMessage wit ood)
-        (encAnswers Enc_C' t' (toMsg (switchMessage wit ood)))) := by
-    simp only [Execution.extView, switchExecution, Execution.fresh, switchPre, switchTail,
-      encAnswers, bind_assoc, pure_bind]
-    refine EvalDistEq.bind_right _ fun ood ↦ EvalDistEq.bind_right _ fun ρood ↦
-      EvalDistEq.bind_right _ fun Q ↦ EvalDistEq.bind_right _ fun ρ ↦ ?_
-    refine (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun d ↦ ?_)
-    exact EvalDistEq.bind_bind_swap _ _ _
+    discreteTVDist (do
+        let ood ← $ᵗ (Fin rood → R)
+        let ρood ← $ᵗ Dood
+        switchTail ze D x y ρood (zeood ρood ⋆ᵥ switchMessage wit ood)
+          (encAnswers Enc_C' t' (toMsg (switchMessage wit ood))))
+      ((switchSimulator ze simze simC D).simView id x y) ≤ ζC + ζze := by
   have h_sim : (switchSimulator ze simze simC D).simView id x y = (do
       let z ← simze
       switchTail ze D x y z.1 z.2 (simAnswers simC)) := by
     simp only [UniformQuery.simView, switchSimulator, switchTail, simAnswers, bind_assoc,
       pure_bind, id_eq]
-  rw [discreteTVDist.congr_evalDistEq h_real EvalDistEq.rfl, h_sim]
+  rw [h_sim]
   refine (discreteTVDist.triangle _ (do
       let ood ← $ᵗ (Fin rood → R)
       let ρood ← $ᵗ Dood
