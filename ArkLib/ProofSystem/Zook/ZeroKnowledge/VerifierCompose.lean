@@ -41,6 +41,7 @@ verifier of `zook` needs.
 * `Choreo.Public.traceOn_compile_bindPath`: the queries of the verifier of a composition.
 * `Choreo.Public.compile_comp`, `Choreo.VerifierComp.traceOn_eq_flatMap`: the compiled verifier
   along routes that go through a map, and its queries.
+* `Choreo.Public.leafRoute_f`: the leaf route reaches the output oracle data.
 * `Choreo.Public.traceOn_compile_bindPath_parts`: the queries of the verifier of a composition,
   by the queries of the verifiers of its two parts on the split view and the routed data.
 -/
@@ -446,6 +447,55 @@ theorem compile_comp {FullB' : OracleBundle} {c : OracleScope} {p : OracleProtoc
     s.compile v (route.comp φ) (msgs.comp φ) =
       (s.compile v route msgs).mapBundle (c := .base FullB) (c' := .base FullB') φ :=
   compile_comp_aux s φ v route msgs
+
+/-- The statement of `leafRoute_f` at each mode. -/
+def LeafRouteProp (FullB Out : OracleBundle) (StmtOut : Type) :
+    {m : Mode} → {c : OracleScope} → {p : m.Tree} → Public m c Out StmtOut p → Prop
+  | .plain, _, _, _ => True
+  | .oracle, _, _, s =>
+      ∀ (tr : OracleTranscript _) (route : OracleMap FullB _)
+        (msgs : OracleMap FullB (oracleMessageBundle _ (toView _ tr).path)) (D : FullB.Data),
+        msgs.f D = viewMessages _ tr →
+        (s.leafRoute (toView _ tr) route msgs D).f D = (s.eval (route.f D) tr).2.2
+
+/-- `leafRoute_f` at each mode, by recursion on the script. -/
+theorem leafRoute_f_aux :
+    {m : Mode} → {c : OracleScope} → {p : m.Tree} → (s : Public m c Out StmtOut p) →
+    LeafRouteProp FullB Out StmtOut s
+  | .plain, _, _, _ => trivial
+  | .oracle, _, _, .finish _ _ => fun ⟨⟩ _ _ _ _ ↦ rfl
+  | .oracle, _, _, .send _ k => fun ⟨x, tr⟩ route msgs D h ↦
+      leafRoute_f_aux (k x) tr route msgs D h
+  | .oracle, c, _, .sendOracle X I k => fun ⟨x, tr⟩ route msgs D h ↦ by
+      have h_snd : ((OracleMap.snd (OracleBundle.of X I) _).comp msgs).f D =
+          viewMessages _ tr := by
+        change (msgs.f D).2 = viewMessages _ tr
+        rw [h]
+        rfl
+      have ih := leafRoute_f_aux (k (OracleMap.snd c.bundle (OracleBundle.of X I))) tr
+        (route.pair ((OracleMap.fst _ _).comp msgs))
+        ((OracleMap.snd (OracleBundle.of X I) _).comp msgs) D h_snd
+      have h_pair : (route.pair ((OracleMap.fst (OracleBundle.of X I) _).comp msgs)).f D =
+          (route.f D, x) := by
+        change (route.f D, (msgs.f D).1) = _
+        rw [h]
+        rfl
+      rw [h_pair] at ih
+      exact ih
+  | .oracle, _, _, .challenge _ k => fun ⟨ch, tr⟩ route msgs D h ↦
+      leafRoute_f_aux (k ch) tr route msgs D h
+  | .oracle, _, _, .verifierRun prog k => fun tr route msgs D h ↦
+      leafRoute_f_aux (k (prog.eval (route.f D)).2) tr route msgs D h
+
+/-- **What the leaf route reaches.** On the view of a full transcript `tr`, with `msgs` answering
+the oracle messages of `tr`, the data of the leaf route is the output oracle data of `eval`. -/
+theorem leafRoute_f {c : OracleScope} {p : OracleProtocolSpec}
+    (s : Public .oracle c Out StmtOut p) (tr : OracleTranscript p)
+    (route : OracleMap FullB c.bundle)
+    (msgs : OracleMap FullB (oracleMessageBundle p (toView p tr).path)) (D : FullB.Data)
+    (h : msgs.f D = viewMessages p tr) :
+    (s.leafRoute (toView p tr) route msgs D).f D = (s.eval (route.f D) tr).2.2 :=
+  leafRoute_f_aux s tr route msgs D h
 
 section Parts
 
