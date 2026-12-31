@@ -6,6 +6,7 @@ Authors: Julian Sutherland
 module
 
 public import ArkLib.Interactive.Choreo.CompletenessError
+public import ArkLib.Interactive.Choreo.Repeat
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.DrawnRun
 
 /-! # The honest run of a script
@@ -22,12 +23,16 @@ The file is generic: it does not mention ZOOK. It is here until its place in
 
 * `Choreo.coreRun`: the transcript and the prover's final state of a drawn run.
 * `Choreo.scriptRun`: the core run of an oracle script with uniform challenges.
+* `Choreo.roundsRun`, `Choreo.repeatJoin`: the core runs of the rounds of a loop, and the
+  transcript of a loop from those of its rounds and of its tail.
 
 ## Main statements
 
 * `Choreo.map_drawnRunAux`: the transcript and the prover's output of a drawn run do not depend on
   the running verdict, and the output claim is `Choreo.evalClaim` of the transcript.
 * `Choreo.coreRun_bindPath`, `Choreo.scriptRun_bind`: the core run of a composition.
+* `Choreo.coreRun_repeatUp`, `Choreo.scriptRun_repeatUp`: the core run of a loop.
+* `Choreo.repeatSplit_repeatJoin`: splitting the transcript of a loop inverts `repeatJoin`.
 * `Choreo.childDraw_uniformDraw_message` and its companions: the uniform draws below a move.
 -/
 
@@ -218,5 +223,113 @@ theorem scriptRun_bind [HasUniformChallenges p₁] [HasUniformChallenges p₂]
   simp only [prefixDraw_combineDraw, suffixDraw_combineDraw]
 
 end Uniform
+
+section Loop
+
+variable {m : Mode} {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → m.Tree}
+  {Out : OracleBundle} {R StmtOut : Type}
+
+/-- The core runs of the first `n` rounds of a loop, one after the other: the transcripts of the
+rounds, then the statement, the oracle data and the prover's state after them. -/
+def roundsRun : (n : ℕ) →
+    (body : (i : Fin n) → T i →
+      Choreo m (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i)) →
+    (draws : (i : Fin n) → ModeDraw m (p i)) → T 0 → (B 0).Data → W 0 →
+    ProbComp (((i : Fin n) → Generic.Transcript m.roles (p i)) × T n × (B n).Data × W n)
+  | 0, _, _, x, d, w => pure (fun i => i.elim0, x, d, w)
+  | n + 1, body, draws, x, d, w => do
+      let s ← roundsRun n (fun i => body i.castSucc) (fun i => draws i.castSucc) x d w
+      let r ← coreRun (body (Fin.last n) s.2.1) (draws (Fin.last n)) s.2.2.2 s.2.2.1
+      pure (Fin.snoc (α := fun i : Fin (n + 1) => Generic.Transcript m.roles (p i)) s.1 r.1,
+        ((body (Fin.last n) s.2.1).evalClaim s.2.2.1 r.1).1,
+        ((body (Fin.last n) s.2.1).evalClaim s.2.2.1 r.1).2, r.2)
+
+/-- The transcript of a loop from the transcripts of its rounds and of its tail. -/
+def repeatJoin : (n : ℕ) → {q : m.Tree} →
+    ((i : Fin n) → Generic.Transcript m.roles (p i)) → Generic.Transcript m.roles q →
+    Generic.Transcript m.roles (repeatProtocolSpec p n q)
+  | 0, _, _, trq => trq
+  | n + 1, q, trs, trq =>
+      repeatJoin n (fun i => trs i.castSucc)
+        (Generic.Transcript.append (p n) (fun _ => q) (trs (Fin.last n)) trq)
+
+/-- **The core run of a loop**: the core runs of the rounds, then that of the tail from the
+statement, the oracle data and the prover's state after the rounds. -/
+theorem coreRun_repeatUp : (n : ℕ) → {q : m.Tree} →
+    (body : (i : Fin n) → T i →
+      Choreo m (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i)) →
+    (tail : T n → Choreo m (.base (B n)) Out (W n) R StmtOut q) →
+    (draws : (i : Fin n) → ModeDraw m (p i)) → (drawq : ModeDraw m q) →
+    (x : T 0) → (d : (B 0).Data) → (w : W 0) →
+    coreRun (repeatUp n body tail x) (repeatNodes (M := ProbComp) n q draws drawq) w d = (do
+      let s ← roundsRun n body draws x d w
+      let r ← coreRun (tail s.2.1) drawq s.2.2.2 s.2.2.1
+      pure (repeatJoin n s.1 r.1, r.2))
+  | 0, _, body, tail, draws, drawq, x, d, w => by
+      simp [repeatUp, repeatNodes, roundsRun, repeatJoin]
+  | n + 1, q, body, tail, draws, drawq, x, d, w => by
+      have ih := coreRun_repeatUp n (fun i => body i.castSucc)
+        (fun y => (body (Fin.last n) y).bind tail) (fun i => draws i.castSucc)
+        (combineDraw m.roles (p n) (fun _ => q) (draws (Fin.last n)) fun _ => drawq) x d w
+      simp only [repeatUp, repeatNodes, roundsRun, repeatJoin]
+      refine ih.trans ?_
+      have hp : prefixDraw m.roles (p (Fin.last n)) (fun _ => q)
+          (combineDraw m.roles (p n) (fun _ => q) (draws (Fin.last n)) fun _ => drawq) =
+          draws (Fin.last n) :=
+        prefixDraw_combineDraw m.roles (p n) (fun _ => q) (draws (Fin.last n)) fun _ => drawq
+      have hs : suffixDraw m.roles (p (Fin.last n)) (fun _ => q)
+          (combineDraw m.roles (p n) (fun _ => q) (draws (Fin.last n)) fun _ => drawq) =
+          fun _ => drawq :=
+        suffixDraw_combineDraw m.roles (p n) (fun _ => q) (draws (Fin.last n)) fun _ => drawq
+      simp only [Choreo.bind, coreRun_bindPath, bind_assoc, LawfulMonad.pure_bind, hp, hs,
+        Fin.snoc_castSucc, Fin.snoc_last]
+      rfl
+
+/-- **The honest run of a loop** with uniform challenges: the rounds, then the tail. -/
+theorem scriptRun_repeatUp {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type}
+    {p : ℕ → OracleProtocolSpec} {Out : OracleBundle} {R StmtOut : Type} (n : ℕ)
+    {q : OracleProtocolSpec} [∀ i : Fin n, HasUniformChallenges (p i)] [HasUniformChallenges q]
+    (body : (i : Fin n) → T i →
+      Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
+    (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
+    (x : T 0) (d : (B 0).Data) (w : W 0) :
+    scriptRun (repeatUp n body tail) x d w = (do
+      let s ← roundsRun n body (fun i => uniformDraw (p i)) x d w
+      let r ← scriptRun tail s.2.1 s.2.2.1 s.2.2.2
+      pure (repeatJoin n s.1 r.1, r.2)) := by
+  unfold scriptRun
+  rw [uniformDraw_repeatProtocolSpec]
+  exact coreRun_repeatUp n body tail _ _ x d w
+
+end Loop
+
+section Split
+
+variable {m : Mode} {p : ℕ → m.Tree}
+
+/-- The transcripts of the rounds and of the tail of a loop. -/
+def repeatSplit : (n : ℕ) → {q : m.Tree} → Generic.Transcript m.roles (repeatProtocolSpec p n q) →
+    ((i : Fin n) → Generic.Transcript m.roles (p i)) × Generic.Transcript m.roles q
+  | 0, _, tr => (fun i => i.elim0, tr)
+  | n + 1, q, tr =>
+      let s := repeatSplit n (q := FreeM.append (p n) fun _ => q) tr
+      let t := Generic.Transcript.split (p n) (fun _ => q) s.2
+      (Fin.snoc (α := fun i : Fin (n + 1) => Generic.Transcript m.roles (p i)) s.1 t.1, t.2)
+
+/-- Splitting the transcript of a loop gives back the transcripts of its rounds and of its
+tail. -/
+theorem repeatSplit_repeatJoin : (n : ℕ) → {q : m.Tree} →
+    (trs : (i : Fin n) → Generic.Transcript m.roles (p i)) → (trq : Generic.Transcript m.roles q) →
+    repeatSplit n (repeatJoin n trs trq) = (trs, trq)
+  | 0, _, trs, trq => by
+      simp only [repeatSplit, repeatJoin]
+      exact Prod.ext (funext fun i => i.elim0) rfl
+  | n + 1, q, trs, trq => by
+      simp only [repeatSplit, repeatJoin]
+      rw [repeatSplit_repeatJoin n]
+      simp only [Generic.Transcript.split_append]
+      exact Prod.ext (Fin.snoc_init_self trs) rfl
+
+end Split
 
 end Interactive.Choreo

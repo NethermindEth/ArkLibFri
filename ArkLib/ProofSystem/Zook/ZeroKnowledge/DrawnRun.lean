@@ -197,6 +197,14 @@ theorem drawnRunAux_verifierRun {m : Mode} {α : Type} {p : m.Tree}
         (ok && (prog.eval d).1.all VerifierCheck.holds) := by
   simp only [drawnRunAux, jointRunAux_verifierRun]
 
+/-- The drawn run of a named check: the check joins the running verdict. -/
+theorem drawnRunAux_check {m : Mode} {p : m.Tree} (name : String) (ok : Bool)
+    (k : Choreo m c Out P Q StmtOut p) (draw : ModeDraw m p) (pState : P) (d : c.bundle.Data)
+    (okSoFar : Bool) :
+    drawnRunAux (check name ok k) draw pState d okSoFar =
+      drawnRunAux k draw pState d (okSoFar && ok) := by
+  simp only [drawnRunAux, jointRunAux_check]
+
 /-- **The joint run of a composition, as a distribution.** The drawn run of `s₁.bindPath s₂` runs
 `s₁` with the draws of the prefix, then `s₂` on the path of `s₁`'s transcript with the draws of the
 suffix, from the output statement, output oracle data and final state of `s₁`. The transcript is
